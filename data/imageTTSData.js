@@ -1,4 +1,63 @@
 const imageTTSData = {
+    "images/english/forces-and-motion-basics-tts-ready-v4.png": (() => {
+        // Coordinates remain estimated; iPad Safari landscape behavior was tested by the user.
+        const rect = ([left, top, right, bottom]) => ({
+            xPct: left / 1254 * 100, yPct: top / 1254 * 100,
+            widthPct: (right - left) / 1254 * 100,
+            heightPct: (bottom - top) / 1254 * 100
+        });
+        const item = (itemId, readingOrder, type, sourceText) =>
+            ({ itemId, readingOrder, type, sourceText, ttsText: sourceText });
+        const region = (regionId, unitId, bounds) => ({ regionId, unitId, bounds: rect(bounds) });
+        return {
+            imageId: "forces-and-motion-basics",
+            assetFile: "images/english/forces-and-motion-basics-tts-ready-v4.png",
+            contentType: "image-text", layout: "custom-forces-motion-v4-2x2-plus-summary",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "ipad-safari-tested",
+            sourceImageDimensions: { width: 1254, height: 1254 },
+            panels: [
+                { panelId: 1, readingOrder: 1, items: [
+                    item("u1", 1, "sentence", "A push or pull can change an object’s motion."),
+                    item("u2", 2, "label", "Push!"),
+                    item("u3", 3, "label", "Pull!")
+                ], tapRegions: [
+                    region("p1-body", "u1", [40,197,582,281]),
+                    region("p1-push", "u2", [137,313,298,396]),
+                    region("p1-pull", "u3", [362,313,522,397])
+                ] },
+                { panelId: 2, readingOrder: 2, items: [
+                    item("u4", 1, "sentence", "Gravity pulls objects toward Earth."),
+                    item("u5", 2, "sentence", "The apple falls because of gravity.")
+                ], tapRegions: [
+                    region("p2-body", "u4", [667,198,1056,285]),
+                    region("p2-apple", "u5", [944,377,1172,496])
+                ] },
+                { panelId: 3, readingOrder: 3, items: [
+                    item("u6", 1, "sentence", "Friction can slow a moving object when it acts against its motion."),
+                    item("u7", 2, "label", "Motion (moving forward)\nFriction (opposes motion)"),
+                    item("u8", 3, "sentence", "Braking uses friction to slow down!")
+                ], tapRegions: [
+                    region("p3-body", "u6", [42,674,578,784]),
+                    region("p3-motion", "u7", [250,810,581,890]),
+                    region("p3-friction", "u7", [244,907,581,989]),
+                    region("p3-braking", "u8", [231,1007,610,1111])
+                ] },
+                { panelId: 4, readingOrder: 4, items: [
+                    item("u9", 1, "sentence", "Acceleration means a change in velocity: speed or direction."),
+                    item("u10", 2, "label", "Speed increase (faster)"),
+                    item("u11", 3, "label", "Direction change (turning)")
+                ], tapRegions: [
+                    region("p4-body", "u9", [669,674,1205,762]),
+                    region("p4-speed", "u10", [649,998,916,1086]),
+                    region("p4-direction", "u11", [944,998,1236,1086])
+                ] },
+                { panelId: 5, readingOrder: 5, items: [
+                    item("u12", 1, "sentence", "An unbalanced net force changes an object’s motion.")
+                ], tapRegions: [region("summary", "u12", [70,1152,1184,1233])] }
+            ]
+        };
+    })(),
     "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png": {
         imageId: "evolution-and-natural-selection-basics",
         assetFile: "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png",

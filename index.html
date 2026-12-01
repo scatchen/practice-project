@@ -5620,18 +5620,79 @@ function placeEnglishTelegraphImageTTSStopButton(button,wrapper,record,panel,ite
     return true;
 }
 
+function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
+    const fail = () => {
+        if (button) { button.hidden = true; button.style.visibility = "hidden"; button.style.pointerEvents = "none"; }
+        return false;
+    };
+    const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getForcesStopContext(trigger);
+    const region = trigger && trigger._englishImageTTSImageTextRegion;
+    if (!button || !wrapper || !session || !region || !session.panel.tapRegions.includes(region) ||
+        !wrapper.contains(trigger) || !wrapper.contains(session.image) ||
+        typeof document.elementFromPoint !== "function") return fail();
+    const obstacles = [];
+    try {
+        document.querySelectorAll(".control-bar,.brush-colors,.scribble-box," +
+            ".english-image-story-controls:not([hidden]),.english-image-tts-menu:not([hidden])," +
+            "#english-tts-panel:not([hidden]),button:not(#english-tts-floating-stop),[role='button'],input,select,textarea")
+            .forEach(element => {
+                if (!element || element === button || wrapper.contains(element) || element.hidden) return;
+                const style = window.getComputedStyle(element);
+                if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return;
+                const rect = element.getBoundingClientRect();
+                if (!rect || ![rect.left,rect.top,rect.right,rect.bottom,rect.width,rect.height].every(Number.isFinite))
+                    throw new Error("invalid obstacle");
+                if (rect.width > 0 && rect.height > 0) obstacles.push(rect);
+            });
+        button.style.pointerEvents = "auto";
+        if (!placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: region.bounds, avoidBounds: [{xPct:0,yPct:0,widthPct:100,heightPct:100}],
+            avoidRects: obstacles
+        }, {preferBelow:true,scanForClearPosition:true,strictAvoidance:true,
+            fixedStopSize:true,fixedStopWidth:52,fixedStopHeight:52,
+            fixedStopClass:"is-image-tts-telegraph-stop-control",fixedStopText:"⏹",
+            fixedStopAriaLabel:"停止 Forces & Motion 英文朗讀",
+            stopControlClass:"is-image-tts-image-text-stop-control"})) return fail();
+        const r = button.getBoundingClientRect(), imageRect = session.image.getBoundingClientRect();
+        const style = window.getComputedStyle(button), vv = window.visualViewport;
+        const left = vv ? vv.offsetLeft : 0, top = vv ? vv.offsetTop : 0;
+        const right = left + (vv && vv.width > 0 ? vv.width : window.innerWidth);
+        const bottom = top + (vv && vv.height > 0 ? vv.height : window.innerHeight);
+        const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+        if (!r || !imageRect || ![r.left,r.top,r.right,r.bottom,r.width,r.height,
+            imageRect.left,imageRect.top,imageRect.right,imageRect.bottom,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 52 || r.height < 52 || style.display === "none" || style.visibility !== "visible" ||
+            style.pointerEvents === "none" || r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            overlaps(r,imageRect) || obstacles.some(rect => overlaps(r,rect))) return fail();
+        const d = Math.min(6,r.width/4,r.height/4);
+        const points = [[(r.left+r.right)/2,(r.top+r.bottom)/2],[r.left+d,r.top+d],
+            [r.right-d,r.top+d],[r.left+d,r.bottom-d],[r.right-d,r.bottom-d]];
+        if (!points.every(([x,y]) => { const hit = document.elementFromPoint(x,y);
+            return hit === button || button.contains(hit); })) return fail();
+        return true;
+    } catch (error) { return fail(); }
+}
+
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (!isEnglishForcesV4Record(record))
+        ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.releaseForcesStopForOtherPlayback(button);
     const activePanel = trigger && trigger._englishImageTTSImageTextActivePanel;
     const activeItem = trigger && trigger._englishImageTTSImageTextActiveItem;
     const assetFile = wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile;
-    const validatedRecord = assetFile ? getEnglishImageTTSRecord(assetFile) : null;
+    const forcesStop = isEnglishForcesV4Record(record)
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getForcesStopContext(trigger) : null;
+    const validatedRecord = forcesStop ? forcesStop.record : assetFile ? getEnglishImageTTSRecord(assetFile) : null;
     const imageTextName = getEnglishImageTTSImageTextName(record);
     const safePanel = validatedRecord && validatedRecord.panels.find(panel =>
         panel.panelId === (activePanel && activePanel.panelId));
     const safeItem = safePanel && safePanel.items.find(item =>
         item.itemId === (activeItem && activeItem.itemId));
+    if (isEnglishForcesV4Record(record)) {
+        if (!forcesStop || !placeEnglishForcesV4StopCandidate(button, wrapper, trigger)) return false;
+        return ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.bindForcesStop(button, trigger);
+    }
     if (!button || !wrapper || wrapper.isConnected === false ||
         !trigger || !trigger.classList ||
         !trigger.classList.contains("image-tts-image-text-hit-area") ||
@@ -6085,6 +6146,11 @@ function updateEnglishTTSControls() {
             !englishTTSState.answerSequenceTimer;
     }
     if (floatingStopButton) {
+        if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.hasActiveForcesStopOwner()) {
+            cancelEnglishTTSImageStopCleanup();
+            floatingStopButton.hidden = true;
+            return;
+        }
         const shouldShowStop = appState.subjectMode === "english" && isEnglishTTSPlaybackActive();
         const imageStopRow = englishTTSState.imageTTSStopRow ||
             floatingStopButton.closest(".english-tts-image-stop-row");
@@ -6136,6 +6202,10 @@ function updateEnglishTTSControls() {
 
 function positionEnglishTTSFloatingStopButton() {
     const button = getEnglishTTSFloatingStopButton();
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.hasActiveForcesStopOwner()) {
+        if (button) button.hidden = true;
+        return;
+    }
     if (appState.subjectMode !== "english") {
         return;
     }
@@ -6673,6 +6743,9 @@ function cancelEnglishImageTTSDialogueSequence(cancelCurrentUtterance = false) {
 
 function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) {
     const sequenceTrigger = englishTTSState.imageTextSequenceTrigger;
+    if (sequenceTrigger && sequenceTrigger.classList &&
+        sequenceTrigger.classList.contains("forces-v4-hit-area"))
+        ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearForcesSession(sequenceTrigger);
     const viewportCleanup = englishTTSState.animalsAdaptationViewportCleanup;
     const humanHealthViewportCleanup = englishTTSState.humanHealthViewportCleanup;
     const typhoonsViewportCleanup = englishTTSState.typhoonsViewportCleanup;
@@ -11825,6 +11898,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (isEnglishForcesV4ItemText(record, item)) return true;
     if (isEnglishEvolutionImageTTSItemText(record, item)) return true;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return true;
     if (isEnglishOceansImageTTSItemText(record, item)) return true;
@@ -12447,6 +12521,7 @@ function getEnglishImageTTSImageTextPanelLabel(record, panel) {
 }
 
 function getEnglishImageTTSImageTextName(record) {
+    if (isEnglishForcesV4Record(record)) return "Forces & Motion";
     if (isEnglishEvolutionImageTTSRecord(record)) return "Evolution & Natural Selection";
     if (isEnglishTelegraphImageTTSRecord(record)) return "The Telegraph — Samuel Morse";
     if (isEnglishBatteryImageTTSRecord(record)) return "The Battery — Alessandro Volta";
@@ -19448,8 +19523,106 @@ function isEnglishLightBulbImageTTSItemText(record, item) {
     return record.panels.some(panel => panel.items.includes(item));
 }
 
-function getEnglishImageTTSRecord(assetFile) {
+// Validate the Forces V4 record before trusted production dispatch.
+function validateEnglishForcesV4Record(record, assetFile) {
+    const file = "images/english/forces-and-motion-basics-tts-ready-v4.png";
+    const texts = ["A push or pull can change an object’s motion.", "Push!", "Pull!",
+        "Gravity pulls objects toward Earth.", "The apple falls because of gravity.",
+        "Friction can slow a moving object when it acts against its motion.",
+        "Motion (moving forward)\nFriction (opposes motion)",
+        "Braking uses friction to slow down!",
+        "Acceleration means a change in velocity: speed or direction.",
+        "Speed increase (faster)", "Direction change (turning)",
+        "An unbalanced net force changes an object’s motion."];
+    const groups = [[1,2,3], [4,5], [6,7,8], [9,10,11], [12]];
+    const regions = [
+        [["p1-body",1,40,197,582,281],["p1-push",2,137,313,298,396],
+            ["p1-pull",3,362,313,522,397]],
+        [["p2-body",4,667,198,1056,285],["p2-apple",5,944,377,1172,496]],
+        [["p3-body",6,42,674,578,784],["p3-motion",7,250,810,581,890],
+            ["p3-friction",7,244,907,581,989],["p3-braking",8,231,1007,610,1111]],
+        [["p4-body",9,669,674,1205,762],["p4-speed",10,649,998,916,1086],
+            ["p4-direction",11,944,998,1236,1086]],
+        [["summary",12,70,1152,1184,1233]]
+    ];
+    const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === expected.length &&
+        expected.every(key => Object.prototype.hasOwnProperty.call(value, key));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout",
+            "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus",
+            "sourceImageDimensions", "panels"]) || record.imageId !== "forces-and-motion-basics" ||
+        record.assetFile !== file || record.contentType !== "image-text" ||
+        record.layout !== "custom-forces-motion-v4-2x2-plus-summary" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "ipad-safari-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) ||
+        record.sourceImageDimensions.width !== 1254 || record.sourceImageDimensions.height !== 1254 ||
+        !Array.isArray(record.panels) || record.panels.length !== 5) return null;
+    const identities = Object.keys(imageTTSData).filter(key => key === file || imageTTSData[key] &&
+        (imageTTSData[key].imageId === record.imageId || imageTTSData[key].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    for (let p = 0; p < groups.length; p++) {
+        const panel = record.panels[p];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) ||
+            panel.panelId !== p + 1 || panel.readingOrder !== p + 1 ||
+            !Array.isArray(panel.items) || panel.items.length !== groups[p].length ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== regions[p].length) return null;
+        for (let i = 0; i < groups[p].length; i++) {
+            const number = groups[p][i], item = panel.items[i];
+            if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+                item.itemId !== "u" + number || item.readingOrder !== i + 1 ||
+                item.type !== ([2,3,7,10,11].includes(number) ? "label" : "sentence") ||
+                item.sourceText !== texts[number - 1] || item.ttsText !== texts[number - 1]) return null;
+        }
+        for (let i = 0; i < regions[p].length; i++) {
+            const [id, unit, left, top, right, bottom] = regions[p][i], region = panel.tapRegions[i];
+            const expected = [left / 1254 * 100, top / 1254 * 100,
+                (right - left) / 1254 * 100, (bottom - top) / 1254 * 100];
+            if (!keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== id ||
+                region.unitId !== "u" + unit || !groups[p].includes(unit) ||
+                !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"]) ||
+                !["xPct", "yPct", "widthPct", "heightPct"].every((key, n) =>
+                    Number.isFinite(region.bounds[key]) && region.bounds[key] === expected[n])) return null;
+        }
+    }
+    return record;
+}
+
+function isEnglishForcesV4Record(record) {
+    const file = "images/english/forces-and-motion-basics-tts-ready-v4.png";
+    return Boolean(record && validateEnglishForcesV4Record(record, file) === record);
+}
+
+function isEnglishForcesV4ItemText(record, item) {
+    return Boolean(isEnglishForcesV4Record(record) && item &&
+        record.panels.some(panel => panel.items.includes(item)));
+}
+
+// Describes a future menu choice; it grants neither source trust nor playback.
+function getEnglishForcesV4MenuPlan(record, regionId, scope) {
+    const file = "images/english/forces-and-motion-basics-tts-ready-v4.png";
+    if (validateEnglishForcesV4Record(record, file) !== record ||
+        typeof regionId !== "string" || !["unit", "panel"].includes(scope)) return null;
+    const panel = record.panels.find(candidate =>
+        candidate.tapRegions.some(region => region.regionId === regionId));
+    if (!panel || scope === "panel" && panel.panelId === 5) return null;
+    const region = panel.tapRegions.find(candidate => candidate.regionId === regionId);
+    const item = panel.items.find(candidate => candidate.itemId === region.unitId);
+    if (!item) return null;
+    const items = scope === "unit" ? [item] : panel.items.slice();
+    return {panelId: panel.panelId, regionId, scope, items};
+}
+
+function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
+    if (assetFile === "images/english/forces-and-motion-basics-tts-ready-v4.png" ||
+        earlyRecord && (earlyRecord.imageId === "forces-and-motion-basics" ||
+            earlyRecord.assetFile === "images/english/forces-and-motion-basics-tts-ready-v4.png")) {
+        if (assetFile !== "images/english/forces-and-motion-basics-tts-ready-v4.png" || !trustedTrigger)
+            return null;
+        return ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveForcesRecord(trustedTrigger);
+    }
     if (assetFile === ENGLISH_OCEANS_ASSET_FILE || earlyRecord &&
         (earlyRecord.imageId === ENGLISH_OCEANS_IMAGE_ID || earlyRecord.assetFile === ENGLISH_OCEANS_ASSET_FILE)) {
         return getEnglishOceansImageTTSRecord(earlyRecord, assetFile);
@@ -26829,6 +27002,433 @@ const ENGLISH_TELEPHONE_V2_ASSET_FILE =
 const ENGLISH_TELEPHONE_V2_IMAGE_ID = "telephone-alexander-graham-bell-tts-ready-v2";
 
 const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
+    // Forces registration is private to this formal renderer. It grants no TTS capability.
+    const forcesFile = "images/english/forces-and-motion-basics-tts-ready-v4.png";
+    const forcesId = "forces-and-motion-basics";
+    const forcesOrigins = new WeakMap();
+    const forcesEntries = new WeakMap();
+    let forcesContext = null;
+    let forcesSession = null;
+    let forcesStopBinding = null;
+    let forcesStopPress = null;
+    function expireForces() {
+        if (!forcesContext) return;
+        const expired = forcesContext;
+        forcesContext = null;
+        if (forcesSession && forcesSession.context === expired) retireForcesSession(forcesSession);
+        const active = typeof englishTTSState !== "undefined" && englishTTSState
+            ? englishTTSState.imageTextSequenceTrigger : null;
+        const entry = active && forcesEntries.get(active);
+        if (entry && entry.context === expired &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function")
+            cancelEnglishImageTTSImageTextSequence(true);
+        const menuTrigger = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        const menuEntry = menuTrigger && forcesEntries.get(menuTrigger);
+        if (menuEntry && menuEntry.context === expired && typeof closeEnglishImageTTSMenu === "function")
+            closeEnglishImageTTSMenu();
+        if (expired.overlayCleanup) expired.overlayCleanup();
+        expired.observer.disconnect();
+        forcesOrigins.delete(expired.image);
+    }
+    // Entrypoints are usable only after private source and per-click safety checks.
+    function createForcesOverlay(context) {
+        const image = context.image, wrapper = context.wrapper, record = context.record;
+        if (!isTrustedForcesNode(image) || !wrapper || !wrapper.contains(image) ||
+            image.complete !== true || image.naturalWidth !== 1254 || image.naturalHeight !== 1254 ||
+            validateEnglishForcesV4Record(record, forcesFile) !== record) return false;
+        const layer = document.createElement("div");
+        layer.className = "forces-v4-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        const regions = [];
+        for (const panel of record.panels) for (const region of panel.tapRegions) {
+            const item = panel.items.find(unit => unit.itemId === region.unitId);
+            if (!item) return false;
+            const node = document.createElement("button"), b = region.bounds;
+            node.type = "button";
+            node.className = "image-tts-image-text-hit-area forces-v4-hit-area";
+            node.setAttribute("aria-label", "Forces & Motion " +
+                (panel.panelId === 5 ? "總結" : "第 " + panel.panelId + " 格") +
+                "：" + item.sourceText.replace(/\s+/g, " ") + "，開啟朗讀選項");
+            node.setAttribute("aria-haspopup", "true");
+            node.setAttribute("aria-expanded", "false");
+            node.setAttribute("aria-controls", "english-image-tts-menu");
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            node.setAttribute("data-forces-region", region.regionId);
+            node.setAttribute("data-forces-unit", item.itemId);
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%",
+                pointerEvents: drawMode === "select" ? "auto" : "none"});
+            layer.appendChild(node);
+            regions.push({node, region});
+        }
+        if (regions.length !== 13) return false;
+        wrapper.appendChild(layer);
+        const measure = target => {
+            if (!isTrustedForcesNode(image) || !wrapper.isConnected || !wrapper.contains(layer) ||
+                image.complete !== true || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) return false;
+            const ir = image.getBoundingClientRect(), wr = wrapper.getBoundingClientRect();
+            const good = r => r && [r.left, r.top, r.width, r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
+            if (!good(ir) || !good(wr) || Math.abs(ir.left-wr.left) > 1 || Math.abs(ir.top-wr.top) > 1 ||
+                Math.abs(ir.width-wr.width) > 1 || Math.abs(ir.height-wr.height) > 1) return false;
+            if (!target) return true;
+            const entry = regions.find(candidate => candidate.node === target);
+            if (!entry) return false;
+            const r = target.getBoundingClientRect(), b = entry.region.bounds;
+            return good(r) && r.width >= 44 && r.height >= 44 &&
+                Math.abs(r.left-(ir.left+ir.width*b.xPct/100)) <= 1 &&
+                Math.abs(r.top-(ir.top+ir.height*b.yPct/100)) <= 1 &&
+                Math.abs(r.width-ir.width*b.widthPct/100) <= 1 &&
+                Math.abs(r.height-ir.height*b.heightPct/100) <= 1;
+        };
+        context.measure = measure;
+        for (const entry of regions) forcesEntries.set(entry.node, {context, region: entry.region});
+        for (const {node, region} of regions) {
+            node.addEventListener("click", event => {
+                if (appState.subjectMode !== "english" || drawMode !== "select" ||
+                    !isTrustedForcesNode(image) || validateEnglishForcesV4Record(record, forcesFile) !== record ||
+                    !measure(node) || getEnglishImageTTSRecord(forcesFile, node) !== record) return;
+                const plan = getEnglishForcesV4MenuPlan(record, region.regionId, "unit");
+                const panel = plan && record.panels.find(candidate => candidate.panelId === plan.panelId);
+                if (!panel || !plan.items.includes(node._englishImageTTSImageTextItem)) return;
+                event.stopPropagation();
+                openEnglishImageTTSImageTextMenu(node, record, panel);
+            });
+        }
+        // A size measurement alone does not authorize playback; the resolver checks each hit.
+        const relayout = () => { if (forcesContext === context) context.geometrySizeOK = measure(); };
+        window.addEventListener("resize", relayout, {passive: true});
+        window.addEventListener("orientationchange", relayout, {passive: true});
+        const observer = typeof ResizeObserver === "function" ? new ResizeObserver(relayout) : null;
+        if (observer) { observer.observe(image); observer.observe(wrapper); }
+        const prior = context.overlayCleanup;
+        context.overlayCleanup = () => {
+            window.removeEventListener("resize", relayout);
+            window.removeEventListener("orientationchange", relayout);
+            if (observer) observer.disconnect();
+            layer.remove();
+            if (prior) prior();
+        };
+        relayout();
+        return true;
+    }
+    function processForcesMutations(context, records) {
+        if (context !== forcesContext) return;
+        for (const mutation of records) {
+            if (mutation.type === "attributes" && mutation.target === context.image ||
+                mutation.type === "childList" && Array.from(mutation.removedNodes || []).some(node =>
+                    node === context.image || node && typeof node.contains === "function" && node.contains(context.image))) {
+                expireForces();
+                return;
+            }
+        }
+    }
+    function isTrustedForcesNode(image) {
+        const context = forcesContext;
+        if (!context) return false;
+        processForcesMutations(context, context.observer.takeRecords());
+        if (forcesContext !== context || !image || forcesOrigins.get(image) !== context) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === forcesId || entry.file === forcesFile)) : [];
+        const valid = image === context.image && image.isConnected && context.root.isConnected &&
+            context.root === document.getElementById("ai-response") &&
+            context.root.contains(context.container) && context.container.contains(image) &&
+            image.getAttribute("src") === forcesFile &&
+            image.getAttribute("data-english-image-library-id") === forcesId &&
+            image.getAttribute("data-english-image-library-file") === forcesFile &&
+            matches.length === 1 && matches[0] === context.diagram &&
+            context.diagram.id === forcesId && context.diagram.file === forcesFile &&
+            !Object.prototype.hasOwnProperty.call(context.diagram, "images") &&
+            typeof imageTTSData !== "undefined" && imageTTSData &&
+            validateEnglishForcesV4Record(imageTTSData[forcesFile], forcesFile) === context.record;
+        if (!valid) expireForces();
+        return Boolean(valid);
+    }
+    function resolveForcesRecord(trigger) {
+        const entry = trigger && forcesEntries.get(trigger), context = forcesContext;
+        if (!entry || !context || entry.context !== context ||
+            appState.subjectMode !== "english" || drawMode !== "select" ||
+            !isTrustedForcesNode(context.image) || !trigger.isConnected ||
+            !context.wrapper.contains(trigger) || typeof context.measure !== "function" || !context.measure(trigger) ||
+            typeof document.elementFromPoint !== "function") return null;
+        const region = entry.region, panel = context.record.panels.find(candidate =>
+            candidate.tapRegions.includes(region));
+        if (!panel || trigger._englishImageTTSImageTextRecord !== context.record ||
+            trigger._englishImageTTSImageTextPanel !== panel ||
+            trigger._englishImageTTSImageTextRegion !== region ||
+            !panel.items.includes(trigger._englishImageTTSImageTextItem) ||
+            trigger._englishImageTTSImageTextItem.itemId !== region.unitId) return null;
+        const r = trigger.getBoundingClientRect(), ix = Math.min(6, r.width/4), iy = Math.min(6, r.height/4);
+        const finiteRect = rect => rect && [rect.left, rect.top, rect.right, rect.bottom,
+            rect.width, rect.height].every(Number.isFinite) && rect.width > 0 && rect.height > 0;
+        const visibleStyle = window.getComputedStyle(trigger);
+        const vv = window.visualViewport;
+        const viewport = {left: vv ? vv.offsetLeft : 0, top: vv ? vv.offsetTop : 0,
+            right: (vv ? vv.offsetLeft + vv.width : window.innerWidth),
+            bottom: (vv ? vv.offsetTop + vv.height : window.innerHeight)};
+        const inside = (rect, clip) => rect.left >= clip.left && rect.top >= clip.top &&
+            rect.right <= clip.right && rect.bottom <= clip.bottom;
+        if (!finiteRect(r) || r.width < 44 || r.height < 44 ||
+            !Object.values(viewport).every(Number.isFinite) || !inside(r, viewport) ||
+            visibleStyle.display === "none" || visibleStyle.visibility !== "visible" ||
+            visibleStyle.pointerEvents === "none" || trigger.disabled || trigger.hidden) return null;
+        for (let parent = trigger.parentElement; parent; parent = parent.parentElement) {
+            const style = window.getComputedStyle(parent);
+            if (style.display === "none" || style.visibility !== "visible" ||
+                (style.clipPath && style.clipPath !== "none")) return null;
+            if ([style.overflow, style.overflowX, style.overflowY].some(value =>
+                ["hidden", "clip", "scroll", "auto"].includes(value))) {
+                const clip = parent.getBoundingClientRect();
+                if (!finiteRect(clip) || !inside(r, clip)) return null;
+            }
+        }
+        const points = [[(r.left+r.right)/2,(r.top+r.bottom)/2], [r.left+ix,r.top+iy],
+            [r.right-ix,r.top+iy], [r.left+ix,r.bottom-iy], [r.right-ix,r.bottom-iy]];
+        if (!points.every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return null;
+        return validateEnglishForcesV4Record(context.record, forcesFile);
+    }
+    // A session is bound to the existing image-text sequence generation, not DOM attributes.
+    function positionForcesStop(session) {
+        const button = session.stop, image = session.image, trigger = session.trigger;
+        const hide = () => { button.disabled = true; button.hidden = true;
+            button.style.visibility = "hidden"; button.style.pointerEvents = "none"; return false; };
+        if (forcesSession !== session || !getForcesSession(session.token) ||
+            !document.body || !document.body.contains(button) || !trigger.isConnected ||
+            typeof document.elementFromPoint !== "function") return hide();
+        try {
+            const vv = window.visualViewport;
+            const viewport = {left: vv ? vv.offsetLeft : 0, top: vv ? vv.offsetTop : 0,
+                width: vv ? vv.width : window.innerWidth, height: vv ? vv.height : window.innerHeight};
+            const cs = window.getComputedStyle(button);
+            const inset = side => { const n = parseFloat(cs.getPropertyValue("--forces-stop-safe-" + side));
+                return Number.isFinite(n) && n > 0 ? n : 0; };
+            const safeInsets = {left:inset("left"), right:inset("right"), top:inset("top"), bottom:inset("bottom")};
+            const img = image.getBoundingClientRect(), region = trigger.getBoundingClientRect();
+            const finite = r => r && [r.left,r.top,r.right,r.bottom,r.width,r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
+            if (!finite(img) || !finite(region) || !Object.values(viewport).every(Number.isFinite) ||
+                viewport.width < 52 || viewport.height < 52) return hide();
+            const obstacles = [img];
+            for (const el of document.querySelectorAll(".control-bar,.brush-colors,.scribble-box,.english-image-story-controls:not([hidden]),.english-image-tts-menu:not([hidden]),#english-tts-panel:not([hidden]),button,[role='button'],input,select,textarea")) {
+                if (el === button || el.hidden || session.context.wrapper.contains(el)) continue;
+                const style = window.getComputedStyle(el);
+                if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") continue;
+                const r = el.getBoundingClientRect();
+                if (!r || ![r.left,r.top,r.right,r.bottom,r.width,r.height].every(Number.isFinite)) return hide();
+                if (r.width > 0 && r.height > 0) obstacles.push(r);
+            }
+            const placement = calculateEnglishImageTTSStoryStopPlacement({viewport,safeInsets,
+                buttonSize:{width:52,height:52},panelRect:region,obstacles,margin:8,
+                preferBelow:true,scanForClearPosition:true,strictAvoidance:true});
+            if (!placement || placement.width < 52 || placement.height < 52) return hide();
+            Object.assign(button.style, {left:placement.left+"px",top:placement.top+"px",
+                visibility:"visible",pointerEvents:"auto"});
+            // Disabled throughout the synchronous hit test; no input can activate it mid-check.
+            button.disabled = true; button.hidden = false;
+            const r = button.getBoundingClientRect(), style = window.getComputedStyle(button);
+            const overlap = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            if (!finite(r) || r.width < 52 || r.height < 52 || style.display === "none" ||
+                style.visibility !== "visible" || style.pointerEvents === "none" ||
+                r.left < viewport.left + safeInsets.left + 8 || r.top < viewport.top + safeInsets.top + 8 ||
+                r.right > viewport.left + viewport.width - safeInsets.right - 8 ||
+                r.bottom > viewport.top + viewport.height - safeInsets.bottom - 8 ||
+                obstacles.some(o => overlap(r,o))) return hide();
+            // Conservatively reject clipping ancestors of the fixed Stop node.
+            for (let parent = button.parentElement; parent; parent = parent.parentElement) {
+                const ps = window.getComputedStyle(parent);
+                if (ps.clipPath && ps.clipPath !== "none") return hide();
+                if ([ps.overflow,ps.overflowX,ps.overflowY].some(v => ["hidden","clip","scroll","auto"].includes(v))) {
+                    const clip = parent.getBoundingClientRect();
+                    if (!finite(clip) || r.left < clip.left || r.top < clip.top ||
+                        r.right > clip.right || r.bottom > clip.bottom) return hide();
+                }
+            }
+            const d = Math.min(6,r.width/4,r.height/4);
+            const points = [[(r.left+r.right)/2,(r.top+r.bottom)/2],[r.left+d,r.top+d],
+                [r.right-d,r.top+d],[r.left+d,r.bottom-d],[r.right-d,r.bottom-d]];
+            if (!points.every(([x,y]) => {const hit=document.elementFromPoint(x,y);return hit===button || button.contains(hit);})) return hide();
+            if (forcesSession !== session || !getForcesSession(session.token)) return hide();
+            button.disabled = false;
+            return true;
+        } catch (error) { return hide(); }
+    }
+
+    function beginForcesSession(trigger, items) {
+        const record = resolveForcesRecord(trigger), context = forcesContext;
+        if (!record || !context || !Array.isArray(items) || !items.length ||
+            englishTTSState.imageTextSequenceTrigger !== trigger ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const panel = trigger._englishImageTTSImageTextPanel;
+        const unit = items.length === 1 && items[0] === trigger._englishImageTTSImageTextItem;
+        const whole = panel && panel.panelId <= 4 && items.length === panel.items.length &&
+            panel.items.every((item, index) => item === items[index]);
+        if (!panel || !record.panels.includes(panel) || !(unit || whole)) return null;
+        const token = Object.freeze({});
+        const session = {token, context, trigger, image: context.image, record, panel,
+            items: items.slice(), generation: englishTTSState.imageTextSequenceGeneration,
+            stop: null, cleanup: null};
+        const button = document.createElement("button");
+        button.type = "button";
+        button.hidden = true;
+        button.disabled = true;
+        button.setAttribute("aria-label", "停止 Forces & Motion 英文朗讀");
+        button.style.pointerEvents = "none";
+        button.textContent = "⏹";
+        Object.assign(button.style, {position:"fixed",zIndex:"12200",boxSizing:"border-box",
+            width:"52px",height:"52px",minWidth:"52px",minHeight:"52px",padding:"0",
+            borderRadius:"12px",background:"#7f1d1d",color:"white",cursor:"pointer"});
+        for (const side of ["top","right","bottom","left"])
+            button.style.setProperty("--forces-stop-safe-"+side, "env(safe-area-inset-"+side+", 0px)");
+        const onClick = () => {
+            if (forcesSession !== session || session.stop !== button ||
+                englishTTSState.imageTextSequenceTrigger !== trigger ||
+                englishTTSState.imageTextSequenceGeneration !== session.generation ||
+                !getForcesSession(token)) return;
+            retireForcesSession(session);
+            cancelEnglishImageTTSImageTextSequence(true);
+        };
+        button.addEventListener("click", onClick);
+        let cleaned = false, frame = 0;
+        session.stop = button;
+        const schedule = () => {
+            if (cleaned || forcesSession !== session) return;
+            button.disabled = true; button.hidden = true; button.style.pointerEvents = "none";
+            if (frame) return;
+            const request = window.requestAnimationFrame || (fn => window.setTimeout(fn,16));
+            frame = request(() => { frame = 0; if (!cleaned && forcesSession === session) positionForcesStop(session); });
+        };
+        const viewport = window.visualViewport;
+        window.addEventListener("resize",schedule,{passive:true});
+        window.addEventListener("orientationchange",schedule,{passive:true});
+        document.addEventListener("scroll",schedule,{capture:true,passive:true});
+        if (viewport) { viewport.addEventListener("resize",schedule,{passive:true}); viewport.addEventListener("scroll",schedule,{passive:true}); }
+        session.cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            window.removeEventListener("resize",schedule);
+            window.removeEventListener("orientationchange",schedule);
+            document.removeEventListener("scroll",schedule,true);
+            if (viewport) { viewport.removeEventListener("resize",schedule); viewport.removeEventListener("scroll",schedule); }
+            if (frame) { if (window.cancelAnimationFrame) window.cancelAnimationFrame(frame); else window.clearTimeout(frame); frame = 0; }
+            button.removeEventListener("click", onClick);
+            button.remove();
+        };
+        if (forcesSession) retireForcesSession(forcesSession);
+        // Retire the old shared-node ownership before this session begins.
+        forcesStopBinding = null;
+        forcesStopPress = null;
+        forcesSession = session;
+        const sharedStop = getEnglishTTSFloatingStopButton();
+        if (sharedStop) sharedStop.hidden = true;
+        document.body.appendChild(button);
+        if (!positionForcesStop(session)) {
+            retireForcesSession(session);
+            return null;
+        }
+        return token;
+    }
+    function getForcesSession(token) {
+        const session = forcesSession;
+        if (!session || session.token !== token) return null;
+        if (session.context !== forcesContext ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            appState.subjectMode !== "english") { retireForcesSession(session); return null; }
+        if (!isTrustedForcesNode(session.image) || forcesSession !== session) return null;
+        return Object.freeze({trigger: session.trigger, image: session.image, record: session.record,
+            panel: session.panel, generation: session.generation});
+    }
+    function retireForcesSession(session) {
+        if (!session) return;
+        if (forcesSession === session) forcesSession = null;
+        if (session.cleanup) session.cleanup();
+    }
+    function clearForcesSession(trigger) {
+        if (forcesSession && forcesSession.trigger === trigger) {
+            retireForcesSession(forcesSession);
+        }
+    }
+    // A session owns Stop only while its sequence identity is still current.
+    function hasActiveForcesStopOwner() {
+        const session = forcesSession;
+        return Boolean(session && session.context === forcesContext &&
+            englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            appState.subjectMode === "english");
+    }
+    function getForcesStopContext(trigger) {
+        const session = forcesSession;
+        return session && session.trigger === trigger ? getForcesSession(session.token) : null;
+    }
+    function createForcesStopHandler(trigger) {
+        const session = forcesSession;
+        if (!session || session.trigger !== trigger || !getForcesSession(session.token)) return null;
+        return () => {
+            if (forcesSession !== session || englishTTSState.imageTextSequenceTrigger !== trigger ||
+                englishTTSState.imageTextSequenceGeneration !== session.generation) return false;
+            retireForcesSession(session);
+            cancelEnglishImageTTSImageTextSequence(true);
+            return true;
+        };
+    }
+    function bindForcesStop(button, trigger) {
+        const session = forcesSession;
+        const handler = createForcesStopHandler(trigger);
+        if (!button || !session || !handler || forcesSession !== session) return false;
+        if (forcesStopBinding && forcesStopBinding.button === button &&
+            forcesStopBinding.session === session) return true;
+        const boundAt = typeof performance !== "undefined" && typeof performance.now === "function"
+            ? performance.now() : NaN;
+        if (!Number.isFinite(boundAt)) return false;
+        forcesStopBinding = {button, session, handler, boundAt};
+        return true;
+    }
+    function captureForcesStopPress(button, event) {
+        const binding = forcesStopBinding;
+        const now = typeof performance !== "undefined" && typeof performance.now === "function"
+            ? performance.now() : NaN;
+        forcesStopPress = binding && binding.button === button && event &&
+            Number.isFinite(event.timeStamp) && Number.isFinite(now) &&
+            event.timeStamp >= binding.boundAt && event.timeStamp <= now + 1 ? binding : null;
+    }
+    function handleForcesStopClick(button, event) {
+        const binding = forcesStopBinding;
+        const press = forcesStopPress;
+        forcesStopPress = null;
+        if (press && press.button === button && press !== binding) return {handled:true, stopped:false};
+        if (!binding || binding.button !== button) return {handled:false, stopped:false};
+        if (press !== binding) return {handled:true, stopped:false};
+        const stopped = binding.handler();
+        return {handled:true, stopped};
+    }
+    function releaseForcesStopForOtherPlayback(button) {
+        if (forcesStopBinding && forcesStopBinding.button === button) forcesStopBinding = null;
+    }
+    function registerForces(root, container, image, diagram) {
+        expireForces();
+        if (!root || root !== document.getElementById("ai-response") || !root.isConnected ||
+            !container || !container.isConnected || !root.contains(container) ||
+            !image || !image.isConnected || !container.contains(image) ||
+            typeof MutationObserver !== "function" || typeof imageTTSData === "undefined" || !imageTTSData ||
+            validateEnglishForcesV4Record(imageTTSData[forcesFile], forcesFile) !== imageTTSData[forcesFile]) return;
+        const wrapper = wrapEnglishImageForTTS(image);
+        if (!wrapper || !wrapper.contains(image) || !container.contains(wrapper)) return;
+        wrapper.dataset.imageTtsAssetFile = forcesFile;
+        const context = {root, container, image, diagram, wrapper, record: imageTTSData[forcesFile], observer: null};
+        context.observer = new MutationObserver(records => processForcesMutations(context, records));
+        forcesContext = context;
+        forcesOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        if (!isTrustedForcesNode(image)) return;
+        const load = () => { if (forcesContext === context && !context.overlayCreated)
+            context.overlayCreated = createForcesOverlay(context); };
+        image.addEventListener("load", load);
+        context.overlayCleanup = () => image.removeEventListener("load", load);
+        if (image.complete) load();
+    }
     // 私有節點來源登記；只由下方 getDiagramInfo 專用 render 建立。
     const originByImage = new WeakMap();
     const buttonByImage = new WeakMap();
@@ -26957,6 +27557,7 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireForces();
         ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.expire();
         ENGLISH_LIGHT_BULB_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
         ENGLISH_LAYERS_OF_THE_EARTH_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
@@ -27273,6 +27874,15 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             telegraphSpecs.length === 1 && telegraphSpecs[0].diagram === canonicalTelegraph
                 ? telegraphSpecs[0] : null;
 
+        const forcesMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === forcesId || entry.file === forcesFile)) : [];
+        const forcesDiagram = forcesMatches.length === 1 && forcesMatches[0].id === forcesId &&
+            forcesMatches[0].file === forcesFile && !Object.prototype.hasOwnProperty.call(forcesMatches[0], "images")
+            ? forcesMatches[0] : null;
+        const forcesSpecs = specs.filter(spec => spec.imageData.file === forcesFile);
+        const trustedForcesSpec = forcesDiagram && diagrams.filter(entry => entry === forcesDiagram).length === 1 &&
+            forcesSpecs.length === 1 && forcesSpecs[0].diagram === forcesDiagram ? forcesSpecs[0] : null;
+
         const batteryMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === ENGLISH_BATTERY_IMAGE_ID || entry.file === ENGLISH_BATTERY_ASSET_FILE)) : [];
         const canonicalBattery = batteryMatches.length === 1 &&
@@ -27354,6 +27964,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
                 if (spec === trustedTelegraphSpec) {
                     image.setAttribute("data-english-image-library-id", ENGLISH_TELEGRAPH_IMAGE_ID);
                     image.setAttribute("data-english-image-library-file", ENGLISH_TELEGRAPH_ASSET_FILE);
+                }
+                if (spec === trustedForcesSpec) {
+                    image.setAttribute("data-english-image-library-id", forcesId);
+                    image.setAttribute("data-english-image-library-file", forcesFile);
                 }
                 if (spec === trustedBatterySpec) {
                     image.setAttribute("data-english-image-library-id", ENGLISH_BATTERY_IMAGE_ID);
@@ -27494,10 +28108,17 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             evolutionSpecs.length === 1 && evolutionSpecs[0].diagram === evolutionDiagram ? evolutionSpecs[0] : null;
         ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.register(
             responseRoot, diagramContainer, renderedSpecs, evolutionSpec);
+        const forcesRendered = renderedSpecs.find(entry => entry.spec === trustedForcesSpec);
+        if (trustedForcesSpec && forcesRendered) {
+            registerForces(responseRoot, diagramContainer, forcesRendered.image, forcesDiagram);
+        }
         return answerRoot;
     }
 
-    return { renderResponse, isTrustedNode, enhanceCurrent };
+    return { renderResponse, isTrustedNode, enhanceCurrent, isTrustedForcesNode, resolveForcesRecord,
+        beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
+        createForcesStopHandler, bindForcesStop, captureForcesStopPress, handleForcesStopClick,
+        releaseForcesStopForOtherPlayback };
 })();
 
 const ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN = (() => {
@@ -31928,6 +32549,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (isEnglishForcesV4ItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishEvolutionImageTTSItemText(record, item)) return item.ttsText;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishBatteryImageTTSItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -32132,14 +32754,26 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
-    const record = getEnglishImageTTSRecord(assetFile);
+    const record = getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
         return false;
     }
+    const isForcesV4 = isEnglishForcesV4Record(record);
     const itemList = Array.isArray(items) ? items : [];
+    const forcesPanel = isForcesV4 && trigger._englishImageTTSImageTextPanel;
+    const forcesUnit = isForcesV4 && forcesPanel && record.panels.includes(forcesPanel) &&
+        itemList.length === 1 && itemList[0] === trigger._englishImageTTSImageTextItem &&
+        forcesPanel.items.includes(itemList[0]);
+    const forcesPanelSequence = isForcesV4 && forcesPanel && record.panels.includes(forcesPanel) &&
+        forcesPanel.panelId <= 4 && itemList.length === forcesPanel.items.length &&
+        forcesPanel.items.every((item, index) => item === itemList[index]);
+    if (isForcesV4 && (!(forcesUnit || forcesPanelSequence) || selectedSpeechUnitText !== null)) {
+        setEnglishTTSStatus("Forces & Motion 朗讀單位不正確，未開始朗讀。");
+        return false;
+    }
     const allItems = record ? record.panels.flatMap(panel => panel.items) : [];
     const isPlantReproductionImageText = isEnglishPlantReproductionImageTTSRecord(record);
     const isPlantReproductionSingleItemSequence = Boolean(isPlantReproductionImageText &&
@@ -32824,6 +33458,9 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
+    if (isForcesV4) playbackSteps.forEach(step => {
+        step.speechSegments = splitEnglishImageTTSText(step.text);
+    });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
         step.speechSegments = getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, step.item);
     });
@@ -32957,7 +33594,8 @@ function speakEnglishImageTTSImageTextSequence(
             !isOceansSingleItemSequence &&
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
-            !isBatterySingleItemSequence && !isTelegraphSingleItemSequence) ||
+            !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
+            !forcesUnit && !forcesPanelSequence) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -32987,6 +33625,23 @@ function speakEnglishImageTTSImageTextSequence(
     rememberEnglishSpeechTrigger(trigger);
     const generation = englishTTSState.imageTextSequenceGeneration;
     englishTTSState.imageTextSequenceTrigger = trigger;
+    const forcesToken = isForcesV4
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
+    if (isForcesV4 && !forcesToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Forces & Motion 找不到安全 Stop，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
+    const forcesSessionReady = () => !isForcesV4 || Boolean(
+        ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getForcesSession(forcesToken));
+    const requireForcesSession = () => {
+        if (forcesSessionReady()) return true;
+        if (englishTTSState.imageTextSequenceGeneration === generation &&
+            englishTTSState.imageTextSequenceTrigger === trigger)
+            cancelEnglishImageTTSImageTextSequence(true);
+        return false;
+    };
     if (isAnimalsAdaptationImageText) {
         watchEnglishAnimalsAdaptationImageTTSViewport(trigger, wrapper, generation);
     }
@@ -33013,7 +33668,7 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
     };
     const playNext = () => {
-        if (generation !== englishTTSState.imageTextSequenceGeneration) {
+        if (generation !== englishTTSState.imageTextSequenceGeneration || !requireForcesSession()) {
             return false;
         }
         if (appState.subjectMode !== "english" || trigger.isConnected === false) {
@@ -33115,7 +33770,7 @@ function speakEnglishImageTTSImageTextSequence(
         }
         let speechSegmentIndex = 0;
         const playSpeechSegment = () => {
-            if (generation !== englishTTSState.imageTextSequenceGeneration) return false;
+            if (generation !== englishTTSState.imageTextSequenceGeneration || !requireForcesSession()) return false;
             if (isWaterCycleImageText &&
                 !ensureEnglishWaterCycleImageTTSStopPosition(trigger, wrapper)) return false;
             if (isSolarImageText &&
@@ -33168,7 +33823,7 @@ function speakEnglishImageTTSImageTextSequence(
                 return false;
             }
             const started = speakEnglishText(speechSegments[speechSegmentIndex], () => {
-                if (generation !== englishTTSState.imageTextSequenceGeneration) return;
+                if (generation !== englishTTSState.imageTextSequenceGeneration || !requireForcesSession()) return;
                 if (isWaterCycleImageText &&
                     !ensureEnglishWaterCycleImageTTSStopPosition(trigger, wrapper)) return;
                 if (isSolarImageText &&
@@ -33694,7 +34349,7 @@ function openEnglishImageTTSImageTextMenu(trigger, record, panel) {
         ? trigger.closest(".image-tts-overlay-wrapper")
         : null;
     const assetFile = wrapper && wrapper.dataset.imageTtsAssetFile;
-    const safeRecord = assetFile ? getEnglishImageTTSRecord(assetFile) : null;
+    const safeRecord = assetFile ? getEnglishImageTTSRecord(assetFile, trigger) : null;
     const safeRecordName = getEnglishImageTTSImageTextName(safeRecord);
     const oceansImage = isEnglishOceansImageTTSRecord(safeRecord) && wrapper
         ? wrapper.querySelector("img") : null;
@@ -33909,6 +34564,26 @@ function openEnglishImageTTSImageTextMenu(trigger, record, panel) {
         : safeRecordName + " 第 " + panel.panelId + " 格原圖文字朗讀選項");
     while (menu.firstChild) {
         menu.removeChild(menu.firstChild);
+    }
+
+    if (isEnglishForcesV4Record(safeRecord)) {
+        const region = trigger._englishImageTTSImageTextRegion;
+        const unitPlan = region && getEnglishForcesV4MenuPlan(safeRecord, region.regionId, "unit");
+        const panelPlan = region && getEnglishForcesV4MenuPlan(safeRecord, region.regionId, "panel");
+        if (!unitPlan || unitPlan.panelId !== panel.panelId ||
+            unitPlan.items[0] !== trigger._englishImageTTSImageTextItem) return;
+        const run = plan => {
+            closeEnglishImageTTSMenu();
+            if (getEnglishImageTTSRecord(assetFile, trigger) !== safeRecord) return false;
+            return speakEnglishImageTTSImageTextSequence(trigger, plan.items, "Forces & Motion 已朗讀完成。");
+        };
+        menu.setAttribute("aria-label", "Forces & Motion 朗讀選項");
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀此單位",
+            "朗讀所選文字", () => run(unitPlan)));
+        if (panelPlan) menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格完整內容",
+            "依序朗讀本格文字", () => run(panelPlan)));
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return;
     }
 
     if (isTelegraphImageText) {
@@ -36853,7 +37528,20 @@ function initializeEnglishTTS() {
     }
 
     if (floatingStopButton) {
-        floatingStopButton.addEventListener("click", () => {
+        floatingStopButton.addEventListener("pointerdown", event => {
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureForcesStopPress(floatingStopButton, event);
+        });
+        floatingStopButton.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ")
+                ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureForcesStopPress(floatingStopButton, event);
+        });
+        floatingStopButton.addEventListener("click", event => {
+            if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.hasActiveForcesStopOwner()) return;
+            const forces = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleForcesStopClick(floatingStopButton, event);
+            if (forces.handled) {
+                if (forces.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
             stopEnglishSpeech();
             setEnglishTTSStatus("已停止朗讀。");
         });

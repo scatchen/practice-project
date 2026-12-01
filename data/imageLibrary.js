@@ -2070,7 +2070,7 @@ const diagramMap = [
         "How does friction affect motion",
         "How can a force change motion"
     ],
-    file: "images/english/forces-and-motion-basics.png",
+    file: "images/english/forces-and-motion-basics-tts-ready-v4.png",
     alt: "Forces & Motion 力與運動英文教學圖，呈現推力、拉力、重力、摩擦力、速度與加速度，以及力如何使物體開始、停止、改變方向或改變速度等基礎物理概念",
     category: "english",
     grade: 7,
