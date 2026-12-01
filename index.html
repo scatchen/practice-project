@@ -11825,6 +11825,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (isEnglishEvolutionImageTTSItemText(record, item)) return true;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return true;
     if (isEnglishOceansImageTTSItemText(record, item)) return true;
     if (isEnglishBatteryImageTTSItemText(record, item)) return true;
@@ -11883,6 +11884,11 @@ function isEnglishImageTTSItemText(record, item) {
         item.ttsText === item.sourceText) || isEnglishAirportBusinessTravelAmpersandItem(record, item) ||
         isEnglishHotelCheckInImageTextAmpersandItem(record, item) ||
         isEnglishSimpleMachinesImageTTSItemText(record, item));
+}
+
+function isEnglishEvolutionImageTTSItemText(record, item) {
+    return Boolean(isEnglishEvolutionImageTTSRecord(record) && item &&
+        item.sourceText === item.ttsText && record.panels.some(panel => panel.items.includes(item)));
 }
 
 function getEnglishJobInterviewImageTextRecord(record, assetFile) {
@@ -12441,6 +12447,7 @@ function getEnglishImageTTSImageTextPanelLabel(record, panel) {
 }
 
 function getEnglishImageTTSImageTextName(record) {
+    if (isEnglishEvolutionImageTTSRecord(record)) return "Evolution & Natural Selection";
     if (isEnglishTelegraphImageTTSRecord(record)) return "The Telegraph — Samuel Morse";
     if (isEnglishBatteryImageTTSRecord(record)) return "The Battery — Alessandro Volta";
     if (isEnglishOceansImageTTSRecord(record)) return "Oceans & Marine Life";
@@ -18948,6 +18955,42 @@ function isEnglishEarthquakesImageTTSItemText(record, item) {
 
 
 const ENGLISH_BATTERY_IMAGE_ID = "battery-alessandro-volta-basics";
+const ENGLISH_EVOLUTION_ASSET_FILE = "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png";
+const ENGLISH_EVOLUTION_IMAGE_ID = "evolution-and-natural-selection-basics";
+function getEnglishEvolutionImageTTSRecord(record, assetFile) {
+    const texts = ["Beetles of the same species can inherit different colors.",
+        "Birds can spot brown beetles more easily.",
+        "More green beetles survive and reproduce.",
+        "Over generations, green beetles become more common."];
+    const expected = [
+        [[3.5, 20.5, 27.5, 13.5], [2.2, 19.1, 29.9, 16.1]],
+        [[52.5, 20.5, 23.5, 14.8], [51.3, 19.1, 25.8, 17.6]],
+        [[3.4, 61.0, 27.8, 14.8], [2.0, 59.6, 30.3, 17.7]],
+        [[51.7, 60.8, 46.8, 9.2], [50.3, 59.4, 49.0, 12.0]]
+    ];
+    if (assetFile !== ENGLISH_EVOLUTION_ASSET_FILE || !record ||
+        record !== imageTTSData[ENGLISH_EVOLUTION_ASSET_FILE] ||
+        record.imageId !== ENGLISH_EVOLUTION_IMAGE_ID || record.assetFile !== assetFile ||
+        record.contentType !== "image-text" || record.layout !== "custom-evolution-natural-selection-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const keys = Object.keys(imageTTSData).filter(key => key === assetFile || imageTTSData[key] &&
+        (imageTTSData[key].imageId === ENGLISH_EVOLUTION_IMAGE_ID || imageTTSData[key].assetFile === assetFile));
+    if (keys.length !== 1 || keys[0] !== assetFile) return null;
+    const sameBounds = (actual, expectedBounds) => actual &&
+        ["xPct", "yPct", "widthPct", "heightPct"].every((key, n) => actual[key] === expectedBounds[n]);
+    return record.panels.every((panel, i) => panel.panelId === i + 1 && panel.readingOrder === i + 1 &&
+        Array.isArray(panel.items) && panel.items.length === 1 && panel.items[0].itemId === 1 &&
+        panel.items[0].readingOrder === 1 && panel.items[0].type === "sentence" &&
+        panel.items[0].sourceText === texts[i] && panel.items[0].ttsText === texts[i] &&
+        sameBounds(panel.items[0].bounds, expected[i][0]) &&
+        sameBounds(panel.items[0].tapRegion, expected[i][1])) ? record : null;
+}
+function isEnglishEvolutionImageTTSRecord(record) {
+    return getEnglishEvolutionImageTTSRecord(record, ENGLISH_EVOLUTION_ASSET_FILE) === record;
+}
+
 const ENGLISH_BATTERY_ASSET_FILE = "images/english/battery-alessandro-volta-basics.png";
 const ENGLISH_BATTERY_CANONICAL_RECORD = typeof imageTTSData !== "undefined" && imageTTSData
     ? imageTTSData[ENGLISH_BATTERY_ASSET_FILE] : null;
@@ -19417,6 +19460,10 @@ function getEnglishImageTTSRecord(assetFile) {
     }
 
     const record = imageTTSData[assetFile];
+    if (assetFile === ENGLISH_EVOLUTION_ASSET_FILE || record &&
+        (record.imageId === ENGLISH_EVOLUTION_IMAGE_ID || record.assetFile === ENGLISH_EVOLUTION_ASSET_FILE)) {
+        return getEnglishEvolutionImageTTSRecord(record, assetFile);
+    }
     if (assetFile === ENGLISH_TELEGRAPH_ASSET_FILE || record &&
         (record.imageId === ENGLISH_TELEGRAPH_IMAGE_ID ||
             record.assetFile === ENGLISH_TELEGRAPH_ASSET_FILE)) {
@@ -24605,6 +24652,33 @@ function createEnglishLayersOfTheEarthPanelHitArea(wrapper, panel, record) {
 }
 
 function layoutEnglishImageTTSImageTextHitAreas(wrapper) {
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === ENGLISH_EVOLUTION_ASSET_FILE) {
+        const buttons = Array.from(wrapper.querySelectorAll(".evolution-natural-selection-panel-hit-area"));
+        const image = wrapper.querySelector("img");
+        const selectable = Boolean(image && isEnglishEvolutionFormalSearchImage(image) &&
+            appState.subjectMode === "english" && drawMode === "select" && buttons.length === 4);
+        buttons.forEach(button => {
+            const rect = image && image.getBoundingClientRect();
+            const item = button._englishImageTTSImageTextItem;
+            const bounds = item && item.tapRegion;
+            if (!bounds || !rect || !rect.width || !rect.height) {
+                button.hidden = true;
+                button.disabled = true;
+                button.style.pointerEvents = "none";
+                button.setAttribute("aria-disabled", "true");
+                return;
+            }
+            button.style.left = (bounds.xPct * rect.width / 100) + "px";
+            button.style.top = (bounds.yPct * rect.height / 100) + "px";
+            button.style.width = (bounds.widthPct * rect.width / 100) + "px";
+            button.style.height = (bounds.heightPct * rect.height / 100) + "px";
+            button.hidden = !selectable;
+            button.disabled = !selectable;
+            button.style.pointerEvents = selectable ? "auto" : "none";
+            button.setAttribute("aria-disabled", String(!selectable));
+        });
+        return selectable;
+    }
     if (wrapper && wrapper.dataset &&
         wrapper.dataset.imageTtsAssetFile === ENGLISH_BATTERY_ASSET_FILE) {
         return layoutEnglishBatteryPanelHitAreas(wrapper);
@@ -26883,6 +26957,7 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.expire();
         ENGLISH_LIGHT_BULB_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
         ENGLISH_LAYERS_OF_THE_EARTH_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
         ENGLISH_MATTER_STATES_OF_MATTER_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
@@ -27409,11 +27484,105 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             responseRoot, diagramContainer, renderedSpecs, trustedBatterySpec);
         ENGLISH_TELEGRAPH_FORMAL_SEARCH_ORIGIN.register(
             responseRoot, diagramContainer, renderedSpecs, trustedTelegraphSpec);
+        const evolutionMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === ENGLISH_EVOLUTION_IMAGE_ID || entry.file === ENGLISH_EVOLUTION_ASSET_FILE)) : [];
+        const evolutionSpecs = specs.filter(spec => spec.imageData.file === ENGLISH_EVOLUTION_ASSET_FILE);
+        const evolutionDiagram = evolutionMatches.length === 1 &&
+            evolutionMatches[0].id === ENGLISH_EVOLUTION_IMAGE_ID &&
+            evolutionMatches[0].file === ENGLISH_EVOLUTION_ASSET_FILE ? evolutionMatches[0] : null;
+        const evolutionSpec = evolutionDiagram && diagrams.filter(entry => entry === evolutionDiagram).length === 1 &&
+            evolutionSpecs.length === 1 && evolutionSpecs[0].diagram === evolutionDiagram ? evolutionSpecs[0] : null;
+        ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.register(
+            responseRoot, diagramContainer, renderedSpecs, evolutionSpec);
         return answerRoot;
     }
 
     return { renderResponse, isTrustedNode, enhanceCurrent };
 })();
+
+const ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN = (() => {
+    const originByImage = new WeakMap();
+    let current = null;
+    function expire() {
+        if (current && current.observer) current.observer.disconnect();
+        if (current) current.images.forEach(image => {
+            originByImage.delete(image);
+            const wrapper = image.closest && image.closest(".image-tts-overlay-wrapper");
+            if (wrapper) wrapper.querySelectorAll(".evolution-natural-selection-panel-hit-area")
+                .forEach(button => button.remove());
+            const cleanup = current.cleanups.get(image);
+            if (cleanup) cleanup();
+        });
+        current = null;
+    }
+    function isTrustedNode(image) {
+        if (current && current.observer) process(current, current.observer.takeRecords());
+        const origin = image && originByImage.get(image);
+        if (!current || !origin || origin.context !== current || current.revoked || !image.isConnected ||
+            current.root !== document.getElementById("ai-response") || !current.root.isConnected ||
+            !current.root.contains(current.container) || !current.container.contains(image) ||
+            image.getAttribute("src") !== ENGLISH_EVOLUTION_ASSET_FILE ||
+            image.getAttribute("data-english-image-library-id") !== ENGLISH_EVOLUTION_IMAGE_ID ||
+            image.getAttribute("data-english-image-library-file") !== ENGLISH_EVOLUTION_ASSET_FILE) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === ENGLISH_EVOLUTION_IMAGE_ID || entry.file === ENGLISH_EVOLUTION_ASSET_FILE)) : [];
+        return matches.length === 1 && matches[0] === current.diagram;
+    }
+    function process(context, records) {
+        if (!context || context !== current) return;
+        records.forEach(record => {
+            if (record.type === "attributes" && context.images.has(record.target)) expire();
+            if (record.type === "childList") Array.from(record.removedNodes || []).forEach(node =>
+                Array.from(context.images).forEach(image => {
+                    if (node === image || node && node.contains && node.contains(image)) expire();
+                }));
+        });
+    }
+    function register(responseRoot, diagramContainer, renderedSpecs, trustedSpec) {
+        expire();
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === ENGLISH_EVOLUTION_IMAGE_ID || entry.file === ENGLISH_EVOLUTION_ASSET_FILE)) : [];
+        const targeted = (renderedSpecs || []).filter(entry => entry && entry.spec && entry.spec.imageData &&
+            entry.spec.imageData.file === ENGLISH_EVOLUTION_ASSET_FILE);
+        const rendered = (renderedSpecs || []).find(entry => entry && entry.spec === trustedSpec);
+        if (!responseRoot || responseRoot !== document.getElementById("ai-response") || !responseRoot.isConnected ||
+            !diagramContainer || !diagramContainer.isConnected || typeof MutationObserver !== "function" ||
+            matches.length !== 1 || !trustedSpec || targeted.length !== 1 || !rendered ||
+            rendered.spec.diagram !== matches[0] || !rendered.image || !diagramContainer.contains(rendered.image)) return false;
+        const image = rendered.image;
+        if (image.getAttribute("src") !== ENGLISH_EVOLUTION_ASSET_FILE) return false;
+        image.setAttribute("data-english-image-library-id", ENGLISH_EVOLUTION_IMAGE_ID);
+        image.setAttribute("data-english-image-library-file", ENGLISH_EVOLUTION_ASSET_FILE);
+        const wrapper = wrapEnglishImageForTTS(image);
+        if (!wrapper || !wrapper.contains(image) || !diagramContainer.contains(wrapper)) return false;
+        const context = { root: responseRoot, container: diagramContainer, diagram: matches[0],
+            images: new Set([image]), cleanups: new Map(), observer: null, revoked: false };
+        current = context;
+        originByImage.set(image, { context });
+        context.observer = new MutationObserver(records => process(context, records));
+        context.observer.observe(responseRoot, { childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"] });
+        if (!isTrustedNode(image)) { expire(); return false; }
+        enhanceEnglishImageTTSOverlays(responseRoot);
+        return true;
+    }
+    function trackCleanup(image, cleanup) {
+        if (current && current.images.has(image) && typeof cleanup === "function") current.cleanups.set(image, cleanup);
+    }
+    return { register, expire, isTrustedNode, trackCleanup };
+})();
+
+function isEnglishEvolutionTrustedSearchImage(image) {
+    return Boolean(image && ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.isTrustedNode(image) &&
+        imageTTSData && getEnglishEvolutionImageTTSRecord(
+            imageTTSData[ENGLISH_EVOLUTION_ASSET_FILE], ENGLISH_EVOLUTION_ASSET_FILE) ===
+            imageTTSData[ENGLISH_EVOLUTION_ASSET_FILE]);
+}
+
+function isEnglishEvolutionFormalSearchImage(image) {
+    return Boolean(isEnglishEvolutionTrustedSearchImage(image) && image.complete === true &&
+        image.naturalWidth === 1536 && image.naturalHeight === 1024);
+}
 
 const ENGLISH_CONSERVATION_BIODIVERSITY_FORMAL_SEARCH_ORIGIN = (() => {
     const originByImage = new WeakMap();
@@ -29845,6 +30014,7 @@ function enhanceEnglishImageTTSOverlays(responseRoot) {
     let added = 0;
     images.forEach(image => {
         const assetFile = image.getAttribute("src");
+        if (assetFile === ENGLISH_EVOLUTION_ASSET_FILE && !isEnglishEvolutionTrustedSearchImage(image)) return;
         if (assetFile === ENGLISH_TELEGRAPH_ASSET_FILE &&
             !isEnglishTelegraphFormalSearchImage(image)) return;
         if (assetFile === ENGLISH_BATTERY_ASSET_FILE && !isEnglishBatteryFormalSearchImage(image)) return;
@@ -29933,6 +30103,61 @@ function enhanceEnglishImageTTSOverlays(responseRoot) {
         }
 
         if (record.contentType === "image-text") {
+
+            if (isEnglishEvolutionImageTTSRecord(record)) {
+                const validImage = () => isEnglishEvolutionFormalSearchImage(image) &&
+                    image.getAttribute("src") === ENGLISH_EVOLUTION_ASSET_FILE && image.complete === true &&
+                    image.naturalWidth === 1536 && image.naturalHeight === 1024;
+                if (!isEnglishEvolutionTrustedSearchImage(image) || (image.complete && !validImage())) return;
+                record.panels.forEach(panel => {
+                    const button = createEnglishImageTTSImageTextHitArea(wrapper, panel, panel.items[0], record,
+                        { bounds: panel.items[0].tapRegion });
+                    if (button) {
+                        button.classList.add("evolution-natural-selection-panel-hit-area");
+                        button.disabled = true;
+                        button.setAttribute("aria-disabled", "true");
+                        button.style.pointerEvents = "none";
+                        added += 1;
+                    }
+                });
+                const layout = () => { if (validImage()) layoutEnglishImageTTSImageTextHitAreas(wrapper); };
+                const handleImageError = () => wrapper.querySelectorAll(".evolution-natural-selection-panel-hit-area")
+                    .forEach(button => {
+                        button.hidden = true;
+                        button.disabled = true;
+                        button.setAttribute("aria-disabled", "true");
+                        button.style.pointerEvents = "none";
+                    });
+                image.addEventListener("load", layout, { once: true });
+                image.addEventListener("error", handleImageError, { once: true });
+                let frame = 0, observer = null;
+                const scheduleLayout = () => {
+                    if (frame) return;
+                    const run = () => { frame = 0; layout(); };
+                    frame = typeof window.requestAnimationFrame === "function"
+                        ? window.requestAnimationFrame(run) : window.setTimeout(run, 0);
+                };
+                window.addEventListener("resize", scheduleLayout, { passive: true });
+                window.addEventListener("orientationchange", scheduleLayout, { passive: true });
+                if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleLayout, { passive: true });
+                if (typeof ResizeObserver === "function") {
+                    observer = new ResizeObserver(scheduleLayout); observer.observe(image); observer.observe(wrapper);
+                }
+                ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.trackCleanup(image, () => {
+                    image.removeEventListener("load", layout);
+                    image.removeEventListener("error", handleImageError);
+                    window.removeEventListener("resize", scheduleLayout);
+                    window.removeEventListener("orientationchange", scheduleLayout);
+                    if (window.visualViewport) window.visualViewport.removeEventListener("resize", scheduleLayout);
+                    if (observer) observer.disconnect();
+                    if (frame) {
+                        if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(frame);
+                        else window.clearTimeout(frame);
+                    }
+                });
+                layout();
+                return;
+            }
 
             if (isEnglishOceansImageTTSRecord(record)) {
                 const dimensionsOK = () => isEnglishOceansFormalSearchImage(image) &&
@@ -31317,6 +31542,10 @@ function syncEnglishImageTTSDrawingMode() {
     });
     document.querySelectorAll(
         '#ai-response .image-tts-overlay-wrapper[data-image-tts-asset-file="' +
+            ENGLISH_EVOLUTION_ASSET_FILE + '"]'
+    ).forEach(wrapper => layoutEnglishImageTTSImageTextHitAreas(wrapper));
+    document.querySelectorAll(
+        '#ai-response .image-tts-overlay-wrapper[data-image-tts-asset-file="' +
             ENGLISH_TELEGRAPH_ASSET_FILE + '"]'
     ).forEach(wrapper => layoutEnglishTelegraphPanelHitAreas(wrapper));
     const activeTelegraph = englishTTSState.imageTextSequenceTrigger;
@@ -31699,6 +31928,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (isEnglishEvolutionImageTTSItemText(record, item)) return item.ttsText;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishBatteryImageTTSItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishLightBulbImageTTSItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);

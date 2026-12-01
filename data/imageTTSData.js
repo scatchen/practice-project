@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png": {
+        imageId: "evolution-and-natural-selection-basics",
+        assetFile: "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png",
+        contentType: "image-text",
+        layout: "custom-evolution-natural-selection-2x2",
+        transcriptStatus: "verified",
+        transcriptReviewMethod: "manual-visual-no-OCR",
+        coordinateStatus: "estimated",
+        overlayRuntimeStatus: "not-tested",
+        panels: [
+            { panelId: 1, readingOrder: 1, bounds: { xPct: 0.4, yPct: 11.2, widthPct: 48.7, heightPct: 39.1 }, items: [
+                { itemId: 1, readingOrder: 1, type: "sentence", sourceText: "Beetles of the same species can inherit different colors.", ttsText: "Beetles of the same species can inherit different colors.", bounds: { xPct: 3.5, yPct: 20.5, widthPct: 27.5, heightPct: 13.5 }, tapRegion: { xPct: 2.2, yPct: 19.1, widthPct: 29.9, heightPct: 16.1 } }
+            ] },
+            { panelId: 2, readingOrder: 2, bounds: { xPct: 49.5, yPct: 11.2, widthPct: 49.8, heightPct: 39.1 }, items: [
+                { itemId: 1, readingOrder: 1, type: "sentence", sourceText: "Birds can spot brown beetles more easily.", ttsText: "Birds can spot brown beetles more easily.", bounds: { xPct: 52.5, yPct: 20.5, widthPct: 23.5, heightPct: 14.8 }, tapRegion: { xPct: 51.3, yPct: 19.1, widthPct: 25.8, heightPct: 17.6 } }
+            ] },
+            { panelId: 3, readingOrder: 3, bounds: { xPct: 0.4, yPct: 52.0, widthPct: 47.0, heightPct: 47.6 }, items: [
+                { itemId: 1, readingOrder: 1, type: "sentence", sourceText: "More green beetles survive and reproduce.", ttsText: "More green beetles survive and reproduce.", bounds: { xPct: 3.4, yPct: 61.0, widthPct: 27.8, heightPct: 14.8 }, tapRegion: { xPct: 2.0, yPct: 59.6, widthPct: 30.3, heightPct: 17.7 } }
+            ] },
+            { panelId: 4, readingOrder: 4, bounds: { xPct: 48.3, yPct: 52.0, widthPct: 51.2, heightPct: 47.6 }, items: [
+                { itemId: 1, readingOrder: 1, type: "sentence", sourceText: "Over generations, green beetles become more common.", ttsText: "Over generations, green beetles become more common.", bounds: { xPct: 51.7, yPct: 60.8, widthPct: 46.8, heightPct: 9.2 }, tapRegion: { xPct: 50.3, yPct: 59.4, widthPct: 49.0, heightPct: 12.0 } }
+            ] }
+        ]
+    },
     "images/english/business-email-and-professional-correspondence-basics.png": {
         imageId: "business-email-and-professional-correspondence-basics",
         assetFile: "images/english/business-email-and-professional-correspondence-basics.png",

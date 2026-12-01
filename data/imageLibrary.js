@@ -1971,7 +1971,7 @@ const diagramMap = [
         "Why do some animals survive",
         "How do populations change over generations"
     ],
-    file: "images/english/evolution-and-natural-selection-basics.png",
+    file: "images/english/evolution-and-natural-selection-basics-tts-ready-v3.png",
     alt: "Evolution & Natural Selection 演化與自然選擇英文教學圖，透過同一物種的個體變異、環境中的選擇壓力、生存與繁殖，以及多個世代的族群變化，呈現自然選擇導致演化的基本概念",
     category: "english",
     grade: 7,
