@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/alluvial-fans-basics.png": (() => {
+        const rows = [
+            ["A stream carries sediment downhill.", 130, 110, 700, 208],
+            ["The stream carries rocks and sediment.", 900, 110, 1450, 208],
+            ["The water slows down and drops sediment.", 130, 545, 700, 644],
+            ["Sediment forms a fan-shaped landform.", 900, 545, 1450, 644]
+        ];
+        return {
+            imageId: "alluvial-fans-basics",
+            assetFile: "images/english/alluvial-fans-basics.png",
+            contentType: "image-text", layout: "custom-alluvialFans-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/floodplains-basics.png": (() => {
         const rows = [
             ["A floodplain is flat land beside a river.", 190, 90, 590, 190],
