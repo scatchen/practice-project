@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/valleys-basics.png": (() => {
+        const rows = [
+            ["A valley is low land between hills or mountains.", 60, 180, 530, 280],
+            ["A mountain valley is between mountains.", 830, 180, 1320, 280],
+            ["The valley floor is the bottom of a valley.", 60, 620, 560, 720],
+            ["A river can flow through a valley.", 830, 590, 1350, 690]
+        ];
+        return {
+            imageId: "valleys-basics",
+            assetFile: "images/english/valleys-basics.png",
+            contentType: "image-text", layout: "custom-valleys-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/oases-basics.png": (() => {
         const rows = [
             ["An oasis is a place with water in a desert.", 150, 140, 610, 238],
