@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/basins-and-depressions-basics.png": (() => {
+        const rows = [
+            ["A basin is low land surrounded by higher land.", 100, 185, 480, 283],
+            ["The basin floor is the low, flat area inside a basin.", 875, 185, 1300, 283],
+            ["A depression is lower than the land around it.", 100, 620, 500, 718],
+            ["People can live in some basins.", 875, 595, 1300, 693]
+        ];
+        return {
+            imageId: "basins-and-depressions-basics",
+            assetFile: "images/english/basins-and-depressions-basics.png",
+            contentType: "image-text", layout: "custom-basins-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/valleys-basics.png": (() => {
         const rows = [
             ["A valley is low land between hills or mountains.", 60, 180, 530, 280],
