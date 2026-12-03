@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/deserts-sand-dunes-basics.png": (() => {
+        const rows = [
+            ["A desert is a very dry place.", 300, 174, 460, 274],
+            ["Wind moves sand across the desert.", 840, 174, 1460, 274],
+            ["Wind builds sand into a dune.", 80, 615, 610, 713],
+            ["Deserts have sand, rocks, and little rain.", 1030, 633, 1320, 733]
+        ];
+        return {
+            imageId: "deserts-sand-dunes-basics",
+            assetFile: "images/english/deserts-sand-dunes-basics.png",
+            contentType: "image-text", layout: "custom-deserts-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/forces-and-motion-basics-tts-ready-v4.png": (() => {
         // Coordinates remain estimated; iPad Safari landscape behavior was tested by the user.
         const rect = ([left, top, right, bottom]) => ({
