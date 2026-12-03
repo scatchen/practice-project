@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/oases-basics.png": (() => {
+        const rows = [
+            ["An oasis is a place with water in a desert.", 150, 140, 610, 238],
+            ["Water reaches the surface in a dry place.", 910, 140, 1410, 238],
+            ["Plants can grow around an oasis.", 150, 580, 455, 678],
+            ["People and animals can live near water.", 910, 580, 1420, 678]
+        ];
+        return {
+            imageId: "oases-basics",
+            assetFile: "images/english/oases-basics.png",
+            contentType: "image-text", layout: "custom-oases-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/deserts-sand-dunes-basics.png": (() => {
         const rows = [
             ["A desert is a very dry place.", 300, 174, 460, 274],
