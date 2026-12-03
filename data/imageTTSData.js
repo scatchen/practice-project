@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/floodplains-basics.png": (() => {
+        const rows = [
+            ["A floodplain is flat land beside a river.", 190, 90, 590, 190],
+            ["A river can overflow during a flood.", 960, 90, 1360, 190],
+            ["Floodwater leaves sediment on the land.", 180, 605, 610, 705],
+            ["Floodplains can be good for farming.", 960, 605, 1360, 705]
+        ];
+        return {
+            imageId: "floodplains-basics",
+            assetFile: "images/english/floodplains-basics.png",
+            contentType: "image-text", layout: "custom-floodplains-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/meanders-basics.png": (() => {
         const rows = [
             ["The river curves as it flows.", 150, 40, 500, 150],
