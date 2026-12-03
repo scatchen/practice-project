@@ -5752,6 +5752,25 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
             fixedStopAriaLabel: "停止 Basins 英文朗讀",
             stopControlClass: "is-image-tts-image-text-stop-control"});
     }
+    if (isEnglishRiverLandformsRecord(record)) {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRiverLandformsStopContext(trigger);
+        if (!button || !wrapper || !session || session.record !== record ||
+            !wrapper.contains(trigger) || wrapper.dataset.imageTtsAssetFile !== record.assetFile ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            trigger._englishImageTTSImageTextActiveItem !== session.item ||
+            getEnglishImageTTSRecord(record.assetFile, trigger) !== record) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        return placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: session.region.bounds,
+            avoidBounds: record.panels.flatMap(panel => panel.tapRegions.map(region => region.bounds)),
+            avoidRects: []
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 RiverLandforms 英文朗讀",
+            stopControlClass: "is-image-tts-image-text-stop-control"});
+    }
     if (!isEnglishForcesV4Record(record))
         ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.releaseForcesStopForOtherPlayback(button);
     const activePanel = trigger && trigger._englishImageTTSImageTextActivePanel;
@@ -6823,6 +6842,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearOasesSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearValleysSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBasinsSession(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRiverLandformsSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
         ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearForcesSession(sequenceTrigger);
@@ -11982,6 +12002,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (isEnglishOasesItemText(record, item)) return true;
     if (isEnglishValleysItemText(record, item)) return true;
     if (isEnglishBasinsItemText(record, item)) return true;
+    if (isEnglishRiverLandformsItemText(record, item)) return true;
     if (isEnglishForcesV4ItemText(record, item)) return true;
     if (isEnglishEvolutionImageTTSItemText(record, item)) return true;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return true;
@@ -12609,6 +12630,7 @@ function getEnglishImageTTSImageTextName(record) {
     if (isEnglishOasesRecord(record)) return "Oases";
     if (isEnglishValleysRecord(record)) return "Valleys";
     if (isEnglishBasinsRecord(record)) return "Basins";
+    if (isEnglishRiverLandformsRecord(record)) return "RiverLandforms";
     if (isEnglishForcesV4Record(record)) return "Forces & Motion";
     if (isEnglishEvolutionImageTTSRecord(record)) return "Evolution & Natural Selection";
     if (isEnglishTelegraphImageTTSRecord(record)) return "The Telegraph — Samuel Morse";
@@ -19918,6 +19940,60 @@ function isEnglishBasinsItemText(record, item) {
         record.panels.some(panel => panel.items.includes(item)));
 }
 
+function validateEnglishRiverLandformsRecord(record, assetFile) {
+    const file = "images/english/river-landforms-basics.png";
+    const rows = [
+        ["A river begins at its source.", 175, 145, 600, 245],
+        ["Water flows through the channel.", 950, 145, 1370, 245],
+        ["A smaller river joins a larger river.", 150, 590, 600, 690],
+        ["A river flows into the sea.", 970, 590, 1350, 690]
+    ];
+    const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === expected.length && expected.every(key =>
+            Object.prototype.hasOwnProperty.call(value, key));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout",
+            "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus",
+            "sourceImageDimensions", "panels"]) || record.imageId !== "river-landforms-basics" ||
+        record.assetFile !== file || record.contentType !== "image-text" || record.layout !== "custom-riverLandforms-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) ||
+        record.sourceImageDimensions.width !== 1536 || record.sourceImageDimensions.height !== 1024 ||
+        !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const identities = Object.keys(imageTTSData).filter(key => key === file || imageTTSData[key] &&
+        (imageTTSData[key].imageId === record.imageId || imageTTSData[key].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    for (let i = 0; i < rows.length; i++) {
+        const [text, x1, y1, x2, y2] = rows[i], panel = record.panels[i];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) ||
+            panel.panelId !== i + 1 || panel.readingOrder !== i + 1 ||
+            !Array.isArray(panel.items) || panel.items.length !== 1 ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== 1) return null;
+        const item = panel.items[0], region = panel.tapRegions[0];
+        if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+            item.itemId !== "u" + (i + 1) || item.readingOrder !== 1 || item.type !== "sentence" ||
+            item.sourceText !== text || item.ttsText !== text ||
+            !keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== "p" + (i + 1) + "-body" ||
+            region.unitId !== item.itemId || !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"])) return null;
+        const expected = [x1 / 1536 * 100, y1 / 1024 * 100,
+            (x2 - x1) / 1536 * 100, (y2 - y1) / 1024 * 100];
+        if (!["xPct", "yPct", "widthPct", "heightPct"].every((key, n) =>
+            Number.isFinite(region.bounds[key]) && region.bounds[key] === expected[n])) return null;
+    }
+    return record;
+}
+
+function isEnglishRiverLandformsRecord(record) {
+    return Boolean(record && validateEnglishRiverLandformsRecord(record,
+        "images/english/river-landforms-basics.png") === record);
+}
+
+function isEnglishRiverLandformsItemText(record, item) {
+    return Boolean(isEnglishRiverLandformsRecord(record) && item &&
+        record.panels.some(panel => panel.items.includes(item)));
+}
+
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
     // A record query requires the privately registered original entry.
@@ -19947,6 +20023,13 @@ function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
             earlyRecord.assetFile === "images/english/basins-and-depressions-basics.png")) {
         if (assetFile !== "images/english/basins-and-depressions-basics.png" || !trustedTrigger) return null;
         const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveBasinsEntry(trustedTrigger);
+        return entry ? entry.record : null;
+    }
+    if (assetFile === "images/english/river-landforms-basics.png" || earlyRecord &&
+        (earlyRecord.imageId === "river-landforms-basics" ||
+            earlyRecord.assetFile === "images/english/river-landforms-basics.png")) {
+        if (assetFile !== "images/english/river-landforms-basics.png" || !trustedTrigger) return null;
+        const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveRiverLandformsEntry(trustedTrigger);
         return entry ? entry.record : null;
     }
     if (assetFile === "images/english/forces-and-motion-basics-tts-ready-v4.png" ||
@@ -27347,7 +27430,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         valleys: Object.freeze({id: "valleys-basics",
             file: "images/english/valleys-basics.png", width: 1536, height: 1024}),
         basins: Object.freeze({id: "basins-and-depressions-basics",
-            file: "images/english/basins-and-depressions-basics.png", width: 1536, height: 1024})
+            file: "images/english/basins-and-depressions-basics.png", width: 1536, height: 1024}),
+        riverLandforms: Object.freeze({id: "river-landforms-basics",
+            file: "images/english/river-landforms-basics.png", width: 1536, height: 1024})
     });
     const forcesOrigins = new WeakMap();
     const forcesEntries = new WeakMap();
@@ -28359,6 +28444,257 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    let riverLandformsContext = null;
+    let riverLandformsSession = null;
+    let riverLandformsStopPress = null;
+    function expireRiverLandforms() {
+        const context = riverLandformsContext;
+        if (!context) return;
+        riverLandformsContext = null;
+        if (riverLandformsSession && riverLandformsSession.context === context) clearRiverLandformsSession(null, true);
+        context.observer.disconnect();
+        const active = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        const entry = active && forcesEntries.get(active);
+        if (entry && entry.context === context && typeof closeEnglishImageTTSMenu === "function")
+            closeEnglishImageTTSMenu();
+        if (context.overlayCleanup) context.overlayCleanup();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        forcesOrigins.delete(context.image);
+    }
+    function processRiverLandformsMutations(context, records) {
+        if (context !== riverLandformsContext) return;
+        for (const mutation of records) {
+            if (mutation.type === "attributes" && mutation.target === context.image ||
+                mutation.type === "childList" && Array.from(mutation.removedNodes || []).some(node =>
+                    node === context.image || node && typeof node.contains === "function" && node.contains(context.image))) {
+                expireRiverLandforms();
+                return;
+            }
+        }
+    }
+    function riverLandformsIdentityValid(context) {
+        const {image, root, container, diagram} = context, source = formalSourceAllowlist.riverLandforms;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === source.id || entry.file === source.file)) : [];
+        return image.isConnected && root.isConnected && root === document.getElementById("ai-response") &&
+            container.isConnected && root.contains(container) && container.contains(image) &&
+            image.getAttribute("src") === source.file &&
+            image.getAttribute("data-english-image-library-id") === source.id &&
+            image.getAttribute("data-english-image-library-file") === source.file &&
+            matches.length === 1 && matches[0] === diagram && diagram.id === source.id &&
+            diagram.file === source.file && !Object.prototype.hasOwnProperty.call(diagram, "images");
+    }
+    function isTrustedRiverLandformsNode(image) {
+        const context = riverLandformsContext, source = formalSourceAllowlist.riverLandforms;
+        if (!context) return false;
+        processRiverLandformsMutations(context, context.observer.takeRecords());
+        if (context !== riverLandformsContext || image !== context.image || forcesOrigins.get(image) !== context) return false;
+        const valid = riverLandformsIdentityValid(context) && image.complete === true &&
+            image.naturalWidth === source.width && image.naturalHeight === source.height;
+        if (!valid) expireRiverLandforms();
+        return Boolean(valid);
+    }
+    // Internal source-to-record resolution grants no trigger or playback permission.
+    function resolveRiverLandformsRecord(image) {
+        const source = formalSourceAllowlist.riverLandforms;
+        if (!isTrustedRiverLandformsNode(image) || typeof imageTTSData === "undefined" || !imageTTSData)
+            return null;
+        const record = imageTTSData[source.file];
+        return validateEnglishRiverLandformsRecord(record, source.file);
+    }
+    // Private entry identity validation; this alone does not authorize playback.
+    function resolveRiverLandformsEntry(node) {
+        const context = riverLandformsContext, entry = node && forcesEntries.get(node);
+        if (!context || !entry || entry.context !== context || !node.isConnected ||
+            !context.wrapper || !context.wrapper.isConnected || !context.wrapper.contains(node) ||
+            !context.wrapper.contains(context.image)) return null;
+        const record = resolveRiverLandformsRecord(context.image);
+        const panel = node._englishImageTTSImageTextPanel;
+        const item = node._englishImageTTSImageTextItem, region = entry.region;
+        if (!record || node._englishImageTTSImageTextRecord !== record ||
+            !record.panels.includes(panel) || panel.items[0] !== item || panel.tapRegions[0] !== region ||
+            node._englishImageTTSImageTextRegion !== region || region.unitId !== item.itemId) return null;
+        const r = node.getBoundingClientRect(), imageRect = context.image.getBoundingClientRect();
+        const b = region.bounds;
+        if (!r || !imageRect || ![r.left, r.top, r.width, r.height, imageRect.left,
+            imageRect.top, imageRect.width, imageRect.height].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || imageRect.width <= 0 || imageRect.height <= 0 ||
+            Math.abs(r.left - (imageRect.left + imageRect.width * b.xPct / 100)) > 1 ||
+            Math.abs(r.top - (imageRect.top + imageRect.height * b.yPct / 100)) > 1 ||
+            Math.abs(r.width - imageRect.width * b.widthPct / 100) > 1 ||
+            Math.abs(r.height - imageRect.height * b.heightPct / 100) > 1) return null;
+        return {record, panel, item, region};
+    }
+    // Session identity is private and never grants speech or Stop ownership by itself.
+    function beginRiverLandformsSession(trigger, items) {
+        const entry = resolveRiverLandformsEntry(trigger), context = riverLandformsContext;
+        if (!entry || !context || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Array.isArray(items) || items.length !== 1 || items[0] !== entry.item ||
+            englishTTSState.imageTextSequenceTrigger !== trigger ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const token = Object.freeze({});
+        riverLandformsSession = {token, context, trigger, image: context.image, record: entry.record,
+            panel: entry.panel, item: entry.item, region: entry.region,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getRiverLandformsSession(token) {
+        const session = riverLandformsSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveRiverLandformsEntry(session.trigger);
+        if (riverLandformsSession !== session || session.context !== riverLandformsContext ||
+            session.image !== session.context.image || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !entry || entry.record !== session.record || entry.panel !== session.panel ||
+            entry.item !== session.item || entry.region !== session.region) {
+            if (riverLandformsSession === session) clearRiverLandformsSession(session.trigger, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.image, record: session.record,
+            panel: session.panel, item: session.item, region: session.region, generation: session.generation});
+    }
+    function getRiverLandformsStopContext(trigger) {
+        const session = riverLandformsSession;
+        return session && session.trigger === trigger ? getRiverLandformsSession(session.token) : null;
+    }
+    function captureRiverLandformsStopPress(button) {
+        const session = riverLandformsSession;
+        riverLandformsStopPress = session && getRiverLandformsSession(session.token) ? {button, session} : null;
+    }
+    function handleRiverLandformsStopClick(button) {
+        const press = riverLandformsStopPress;
+        riverLandformsStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(riverLandformsSession), stopped: false};
+        const session = press.session;
+        if (riverLandformsSession !== session || !getRiverLandformsSession(session.token))
+            return {handled: true, stopped: false};
+        clearRiverLandformsSession(session.trigger, true);
+        return {handled: true, stopped: true};
+    }
+    function clearRiverLandformsSession(trigger = null, cancelActive = false) {
+        const session = riverLandformsSession;
+        if (!session || trigger && session.trigger !== trigger) return;
+        riverLandformsSession = null;
+        if (cancelActive && typeof englishTTSState !== "undefined" && englishTTSState &&
+            englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function")
+            cancelEnglishImageTTSImageTextSequence(true);
+    }
+    // Menu-only entries remain separate from the fail-closed playback resolver.
+    function createRiverLandformsOverlay(context) {
+        const image = context.image, wrapper = context.wrapper;
+        const record = resolveRiverLandformsRecord(image);
+        if (!record || !wrapper || !wrapper.contains(image)) return false;
+        const layer = document.createElement("div");
+        layer.className = "riverLandforms-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        for (const panel of record.panels) {
+            const item = panel.items[0], region = panel.tapRegions[0], b = region.bounds;
+            const node = document.createElement("button");
+            node.type = "button";
+            node.className = "image-tts-image-text-hit-area riverLandforms-hit-area";
+            node.hidden = false;
+            node.setAttribute("aria-label", "RiverLandforms 第 " + panel.panelId + " 格：" + item.sourceText);
+            node.setAttribute("aria-haspopup", "true");
+            node.setAttribute("aria-expanded", "false");
+            node.setAttribute("aria-controls", "english-image-tts-menu");
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%",
+                pointerEvents: drawMode === "select" ? "auto" : "none"});
+            layer.appendChild(node);
+            forcesEntries.set(node, {context, region});
+            node.addEventListener("click", event => {
+                const entry = resolveRiverLandformsEntry(node);
+                if (appState.subjectMode !== "english" || drawMode !== "select" ||
+                    !entry || entry.record !== record || entry.panel !== panel ||
+                    entry.item !== item || entry.region !== region ||
+                    typeof document.elementFromPoint !== "function") return;
+                const ir = image.getBoundingClientRect(), wr = wrapper.getBoundingClientRect(), r = node.getBoundingClientRect();
+                const good = v => v && [v.left, v.top, v.width, v.height].every(Number.isFinite) && v.width > 0 && v.height > 0;
+                const style = window.getComputedStyle(node), viewport = window.visualViewport;
+                const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+                const right = left + (viewport ? viewport.width : window.innerWidth);
+                const bottom = top + (viewport ? viewport.height : window.innerHeight);
+                if (!good(ir) || !good(wr) || !good(r) || r.width < 44 || r.height < 44 ||
+                    node.hidden || node.disabled || style.display === "none" || style.visibility !== "visible" ||
+                    style.pointerEvents === "none" || ![left,top,right,bottom].every(Number.isFinite) ||
+                    r.left < left || r.top < top || r.left+r.width > right || r.top+r.height > bottom ||
+                    Math.abs(ir.left-wr.left) > 1 || Math.abs(ir.top-wr.top) > 1 ||
+                    Math.abs(ir.width-wr.width) > 1 || Math.abs(ir.height-wr.height) > 1 ||
+                    Math.abs(r.left-(ir.left+ir.width*b.xPct/100)) > 1 ||
+                    Math.abs(r.top-(ir.top+ir.height*b.yPct/100)) > 1 ||
+                    Math.abs(r.width-ir.width*b.widthPct/100) > 1 ||
+                    Math.abs(r.height-ir.height*b.heightPct/100) > 1) return;
+                const ix = Math.min(6, r.width/4), iy = Math.min(6, r.height/4);
+                if (![[r.left+r.width/2,r.top+r.height/2],[r.left+ix,r.top+iy],
+                    [r.left+r.width-ix,r.top+iy],[r.left+ix,r.top+r.height-iy],
+                    [r.left+r.width-ix,r.top+r.height-iy]].every(([x,y]) => document.elementFromPoint(x,y) === node)) return;
+                const menu = englishImageTTSOverlayState.menu;
+                if (!menu) return;
+                event.stopPropagation();
+                closeEnglishImageTTSMenu();
+                englishImageTTSOverlayState.activeTrigger = node;
+                node.setAttribute("aria-expanded", "true");
+                menu.classList.remove("is-tap-regions-dialogue");
+                menu.setAttribute("aria-label", "RiverLandforms 第 " + panel.panelId + " 格朗讀選項");
+                while (menu.firstChild) menu.removeChild(menu.firstChild);
+                for (const label of ["🔊 朗讀此句", "🔊 朗讀本格"]) {
+                    const option = createEnglishImageTTSMenuButton(label, label, () => {
+                        const entry = resolveRiverLandformsEntry(node);
+                        if (!entry || entry.record !== record || entry.panel !== panel || entry.item !== item ||
+                            drawMode !== "select" || appState.subjectMode !== "english") return;
+                        speakEnglishImageTTSImageTextSequence(node, [item], "RiverLandforms 已朗讀完成。");
+                    });
+                    menu.appendChild(option);
+                }
+                menu.hidden = false;
+                menu.style.visibility = "hidden";
+                positionEnglishImageTTSMenu();
+            });
+        }
+        wrapper.appendChild(layer);
+        context.overlayCleanup = () => layer.remove();
+        return true;
+    }
+    function registerRiverLandforms(root, container, image, diagram) {
+        expireRiverLandforms();
+        if (!root || !container || !image || !diagram || typeof MutationObserver !== "function") return;
+        const context = {root, container, image, diagram, observer: null, load: null, error: null};
+        if (!riverLandformsIdentityValid(context)) return;
+        const wrapper = wrapEnglishImageForTTS(image);
+        if (!wrapper || !wrapper.contains(image) || !container.contains(wrapper)) return;
+        wrapper.dataset.imageTtsAssetFile = formalSourceAllowlist.riverLandforms.file;
+        context.wrapper = wrapper;
+        context.observer = new MutationObserver(records => processRiverLandformsMutations(context, records));
+        context.load = () => {
+            if (riverLandformsContext !== context) return;
+            processRiverLandformsMutations(context, context.observer.takeRecords());
+            if (riverLandformsContext !== context) return;
+            const source = formalSourceAllowlist.riverLandforms;
+            if (!riverLandformsIdentityValid(context) || image.complete !== true ||
+                image.naturalWidth !== source.width || image.naturalHeight !== source.height) {
+                expireRiverLandforms();
+                return;
+            }
+            forcesOrigins.set(image, context);
+            if (!context.overlayCreated) context.overlayCreated = createRiverLandformsOverlay(context);
+        };
+        context.error = () => { if (riverLandformsContext === context) expireRiverLandforms(); };
+        riverLandformsContext = context;
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+    }
     function expireForces() {
         if (!forcesContext) return;
         const expired = forcesContext;
@@ -28910,6 +29246,7 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         expireOases();
         expireValleys();
         expireBasins();
+        expireRiverLandforms();
         ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.expire();
         ENGLISH_LIGHT_BULB_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
         ENGLISH_LAYERS_OF_THE_EARTH_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
@@ -29275,6 +29612,16 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         const trustedBasinsSpec = basinsDiagram && diagrams.filter(entry => entry === basinsDiagram).length === 1 &&
             basinsSpecs.length === 1 && basinsSpecs[0].diagram === basinsDiagram ? basinsSpecs[0] : null;
 
+        const riverLandformsSource = formalSourceAllowlist.riverLandforms;
+        const riverLandformsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === riverLandformsSource.id || entry.file === riverLandformsSource.file)) : [];
+        const riverLandformsDiagram = riverLandformsMatches.length === 1 && riverLandformsMatches[0].id === riverLandformsSource.id &&
+            riverLandformsMatches[0].file === riverLandformsSource.file && !Object.prototype.hasOwnProperty.call(riverLandformsMatches[0], "images")
+            ? riverLandformsMatches[0] : null;
+        const riverLandformsSpecs = specs.filter(spec => spec.imageData.file === riverLandformsSource.file);
+        const trustedRiverLandformsSpec = riverLandformsDiagram && diagrams.filter(entry => entry === riverLandformsDiagram).length === 1 &&
+            riverLandformsSpecs.length === 1 && riverLandformsSpecs[0].diagram === riverLandformsDiagram ? riverLandformsSpecs[0] : null;
+
         const batteryMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === ENGLISH_BATTERY_IMAGE_ID || entry.file === ENGLISH_BATTERY_ASSET_FILE)) : [];
         const canonicalBattery = batteryMatches.length === 1 &&
@@ -29376,6 +29723,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
                 if (spec === trustedBasinsSpec) {
                     image.setAttribute("data-english-image-library-id", basinsSource.id);
                     image.setAttribute("data-english-image-library-file", basinsSource.file);
+                }
+                if (spec === trustedRiverLandformsSpec) {
+                    image.setAttribute("data-english-image-library-id", riverLandformsSource.id);
+                    image.setAttribute("data-english-image-library-file", riverLandformsSource.file);
                 }
                 if (spec === trustedBatterySpec) {
                     image.setAttribute("data-english-image-library-id", ENGLISH_BATTERY_IMAGE_ID);
@@ -29536,6 +29887,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (trustedBasinsSpec && basinsRendered) {
             registerBasins(responseRoot, diagramContainer, basinsRendered.image, basinsDiagram);
         }
+        const riverLandformsRendered = renderedSpecs.find(entry => entry.spec === trustedRiverLandformsSpec);
+        if (trustedRiverLandformsSpec && riverLandformsRendered) {
+            registerRiverLandforms(responseRoot, diagramContainer, riverLandformsRendered.image, riverLandformsDiagram);
+        }
         return answerRoot;
     }
 
@@ -29548,6 +29903,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureValleysStopPress, handleValleysStopClick,
         resolveBasinsEntry, beginBasinsSession, getBasinsSession, getBasinsStopContext, clearBasinsSession,
         captureBasinsStopPress, handleBasinsStopClick,
+        resolveRiverLandformsEntry, beginRiverLandformsSession, getRiverLandformsSession, getRiverLandformsStopContext, clearRiverLandformsSession,
+        captureRiverLandformsStopPress, handleRiverLandformsStopClick,
         beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
         createForcesStopHandler, bindForcesStop, captureForcesStopPress, handleForcesStopClick,
         releaseForcesStopForOtherPlayback };
@@ -33985,6 +34342,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (isEnglishOasesItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishValleysItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishBasinsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (isEnglishRiverLandformsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishForcesV4ItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishEvolutionImageTTSItemText(record, item)) return item.ttsText;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return getEnglishTTSUnitText(item.ttsText);
@@ -34223,6 +34581,12 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextPanel &&
         trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
     if (isBasins && (!basinsUnit || selectedSpeechUnitText !== null)) return false;
+    const isRiverLandforms = isEnglishRiverLandformsRecord(record);
+    const riverLandformsUnit = isRiverLandforms && itemList.length === 1 &&
+        trigger._englishImageTTSImageTextItem === itemList[0] &&
+        trigger._englishImageTTSImageTextPanel &&
+        trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
+    if (isRiverLandforms && (!riverLandformsUnit || selectedSpeechUnitText !== null)) return false;
     const forcesPanel = isForcesV4 && trigger._englishImageTTSImageTextPanel;
     const forcesUnit = isForcesV4 && forcesPanel && record.panels.includes(forcesPanel) &&
         itemList.length === 1 && itemList[0] === trigger._englishImageTTSImageTextItem &&
@@ -34918,7 +35282,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -35055,7 +35419,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -35117,6 +35481,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const riverLandformsToken = isRiverLandforms
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginRiverLandformsSession(trigger, itemList) : null;
+    if (isRiverLandforms && !riverLandformsToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("RiverLandforms 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -35130,7 +35502,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isDeserts || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDesertsSession(desertsToken))) &&
         (!isOases || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getOasesSession(oasesToken))) &&
         (!isValleys || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getValleysSession(valleysToken))) &&
-        (!isBasins || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBasinsSession(basinsToken)));
+        (!isBasins || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBasinsSession(basinsToken))) &&
+        (!isRiverLandforms || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRiverLandformsSession(riverLandformsToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -35201,6 +35574,12 @@ function speakEnglishImageTTSImageTextSequence(
         if (isBasins && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Basins：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isRiverLandforms && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("RiverLandforms：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -39054,6 +39433,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureOasesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureValleysStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBasinsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRiverLandformsStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
             if (event.key === "Enter" || event.key === " ") {
@@ -39062,6 +39442,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureOasesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureValleysStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBasinsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRiverLandformsStopPress(floatingStopButton);
             }
         });
         floatingStopButton.addEventListener("click", event => {
@@ -39084,6 +39465,11 @@ function initializeEnglishTTS() {
             const basins = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleBasinsStopClick(floatingStopButton);
             if (basins.handled) {
                 if (basins.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const riverLandforms = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleRiverLandformsStopClick(floatingStopButton);
+            if (riverLandforms.handled) {
+                if (riverLandforms.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const forces = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleForcesStopClick(floatingStopButton, event);

@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/river-landforms-basics.png": (() => {
+        const rows = [
+            ["A river begins at its source.", 175, 145, 600, 245],
+            ["Water flows through the channel.", 950, 145, 1370, 245],
+            ["A smaller river joins a larger river.", 150, 590, 600, 690],
+            ["A river flows into the sea.", 970, 590, 1350, 690]
+        ];
+        return {
+            imageId: "river-landforms-basics",
+            assetFile: "images/english/river-landforms-basics.png",
+            contentType: "image-text", layout: "custom-riverLandforms-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/basins-and-depressions-basics.png": (() => {
         const rows = [
             ["A basin is low land surrounded by higher land.", 100, 185, 480, 283],
