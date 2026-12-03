@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/sea-cliffs-basics.png": (() => {
+        const rows = [
+            ["A sea cliff is a steep rock wall by the sea.", 45, 100, 470, 200],
+            ["Waves hit the rock again and again.", 810, 100, 1120, 200],
+            ["Waves erode the bottom of the cliff.", 40, 603, 360, 703],
+            ["The cliff slowly moves backward.", 810, 603, 1150, 703]
+        ];
+        return {
+            imageId: "sea-cliffs-basics",
+            assetFile: "images/english/sea-cliffs-basics.png",
+            contentType: "image-text", layout: "custom-seaCliffs-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/river-deltas-basics.png": (() => {
         const rows = [
             ["A river flows into the sea and forms a delta.", 75, 80, 520, 178],
