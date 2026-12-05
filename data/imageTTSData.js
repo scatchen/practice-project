@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/glaciers-basics.png": (() => {
+        const rows = [
+            ["A glacier is a large mass of moving ice.", 60, 95, 470, 180],
+            ["Snow builds up and becomes ice.", 680, 95, 995, 180],
+            ["A glacier moves slowly downhill.", 65, 715, 445, 800],
+            ["Moving ice can erode the land.", 680, 715, 1035, 800]
+        ];
+        return {
+            imageId: "glaciers-basics",
+            assetFile: "images/english/glaciers-basics.png",
+            contentType: "image-text", layout: "custom-glaciers-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/fjords-basics.png": (() => {
         const rows = [
             ["A glacier forms a deep U-shaped valley.", 120, 200, 510, 290],
