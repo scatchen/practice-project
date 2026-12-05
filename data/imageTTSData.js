@@ -23,6 +23,30 @@ const imageTTSData = {
             }))
         };
     })(),
+    "images/english/automobile-karl-benz-basics.png": (() => {
+        const rows = [
+            ["People mainly used horses and carriages for transportation.", 100, 80, 580, 160],
+            ["Karl Benz developed an early automobile.", 725, 25, 1090, 120],
+            ["The engine burned fuel and provided power to move the vehicle.", 100, 710, 580, 790],
+            ["They made transportation faster, more convenient, and connected people and places.", 730, 705, 1210, 805]
+        ];
+        return {
+            imageId: "automobile-karl-benz-basics",
+            assetFile: "images/english/automobile-karl-benz-basics.png",
+            contentType: "image-text", layout: "custom-automobile-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/radio-guglielmo-marconi-basics.png": (() => {
         const rows = [
             ["People depended on wires for long-distance communication.", 48, 78, 392, 175],

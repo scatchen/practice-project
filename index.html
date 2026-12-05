@@ -6037,6 +6037,25 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
             fixedStopAriaLabel: "停止 Radio 英文朗讀",
             stopControlClass: "is-image-tts-image-text-stop-control"});
     }
+    if (isEnglishAutomobileRecord(record)) {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAutomobileStopContext(trigger);
+        if (!button || !wrapper || !session || session.record !== record ||
+            !wrapper.contains(trigger) || wrapper.dataset.imageTtsAssetFile !== record.assetFile ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            trigger._englishImageTTSImageTextActiveItem !== session.item ||
+            getEnglishImageTTSRecord(record.assetFile, trigger) !== record) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        return placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: session.region.bounds,
+            avoidBounds: record.panels.flatMap(panel => panel.tapRegions.map(region => region.bounds)),
+            avoidRects: []
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Automobile 英文朗讀",
+            stopControlClass: "is-image-tts-image-text-stop-control"});
+    }
     if (!isEnglishForcesV4Record(record))
         ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.releaseForcesStopForOtherPlayback(button);
     const activePanel = trigger && trigger._englishImageTTSImageTextActivePanel;
@@ -7122,6 +7141,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearMicroscopeSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearTelescopeSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRadioSession(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAutomobileSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCavesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
@@ -12296,6 +12316,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (isEnglishMicroscopeItemText(record, item)) return true;
     if (isEnglishTelescopeItemText(record, item)) return true;
     if (isEnglishRadioItemText(record, item)) return true;
+    if (isEnglishAutomobileItemText(record, item)) return true;
     if (isEnglishCavesItemText(record, item)) return true;
     if (isEnglishForcesV4ItemText(record, item)) return true;
     if (isEnglishEvolutionImageTTSItemText(record, item)) return true;
@@ -12938,6 +12959,7 @@ function getEnglishImageTTSImageTextName(record) {
     if (isEnglishMicroscopeRecord(record)) return "Microscope";
     if (isEnglishTelescopeRecord(record)) return "Telescope";
     if (isEnglishRadioRecord(record)) return "Radio";
+    if (isEnglishAutomobileRecord(record)) return "Automobile";
     if (isEnglishCavesRecord(record)) return "Caves";
     if (isEnglishForcesV4Record(record)) return "Forces & Motion";
     if (isEnglishEvolutionImageTTSRecord(record)) return "Evolution & Natural Selection";
@@ -21058,6 +21080,60 @@ function isEnglishRadioItemText(record, item) {
         record.panels.some(panel => panel.items.includes(item)));
 }
 
+function validateEnglishAutomobileRecord(record, assetFile) {
+    const file = "images/english/automobile-karl-benz-basics.png";
+    const rows = [
+        ["People mainly used horses and carriages for transportation.", 100, 80, 580, 160],
+        ["Karl Benz developed an early automobile.", 725, 25, 1090, 120],
+        ["The engine burned fuel and provided power to move the vehicle.", 100, 710, 580, 790],
+        ["They made transportation faster, more convenient, and connected people and places.", 730, 705, 1210, 805]
+    ];
+    const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === expected.length && expected.every(key =>
+            Object.prototype.hasOwnProperty.call(value, key));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout",
+            "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus",
+            "sourceImageDimensions", "panels"]) || record.imageId !== "automobile-karl-benz-basics" ||
+        record.assetFile !== file || record.contentType !== "image-text" || record.layout !== "custom-automobile-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) ||
+        record.sourceImageDimensions.width !== 1254 || record.sourceImageDimensions.height !== 1254 ||
+        !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const identities = Object.keys(imageTTSData).filter(key => key === file || imageTTSData[key] &&
+        (imageTTSData[key].imageId === record.imageId || imageTTSData[key].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    for (let i = 0; i < rows.length; i++) {
+        const [text, x1, y1, x2, y2] = rows[i], panel = record.panels[i];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) ||
+            panel.panelId !== i + 1 || panel.readingOrder !== i + 1 ||
+            !Array.isArray(panel.items) || panel.items.length !== 1 ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== 1) return null;
+        const item = panel.items[0], region = panel.tapRegions[0];
+        if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+            item.itemId !== "u" + (i + 1) || item.readingOrder !== 1 || item.type !== "sentence" ||
+            item.sourceText !== text || item.ttsText !== text ||
+            !keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== "p" + (i + 1) + "-body" ||
+            region.unitId !== item.itemId || !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"])) return null;
+        const expected = [x1 / 1254 * 100, y1 / 1254 * 100,
+            (x2 - x1) / 1254 * 100, (y2 - y1) / 1254 * 100];
+        if (!["xPct", "yPct", "widthPct", "heightPct"].every((key, n) =>
+            Number.isFinite(region.bounds[key]) && region.bounds[key] === expected[n])) return null;
+    }
+    return record;
+}
+
+function isEnglishAutomobileRecord(record) {
+    return Boolean(record && validateEnglishAutomobileRecord(record,
+        "images/english/automobile-karl-benz-basics.png") === record);
+}
+
+function isEnglishAutomobileItemText(record, item) {
+    return Boolean(isEnglishAutomobileRecord(record) && item &&
+        record.panels.some(panel => panel.items.includes(item)));
+}
+
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
     // A record query requires the privately registered original entry.
@@ -21192,6 +21268,13 @@ function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
             earlyRecord.assetFile === "images/english/radio-guglielmo-marconi-basics.png")) {
         if (assetFile !== "images/english/radio-guglielmo-marconi-basics.png" || !trustedTrigger) return null;
         const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveRadioEntry(trustedTrigger);
+        return entry ? entry.record : null;
+    }
+    if (assetFile === "images/english/automobile-karl-benz-basics.png" || earlyRecord &&
+        (earlyRecord.imageId === "automobile-karl-benz-basics" ||
+            earlyRecord.assetFile === "images/english/automobile-karl-benz-basics.png")) {
+        if (assetFile !== "images/english/automobile-karl-benz-basics.png" || !trustedTrigger) return null;
+        const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveAutomobileEntry(trustedTrigger);
         return entry ? entry.record : null;
     }
     if (assetFile === "images/english/forces-and-motion-basics-tts-ready-v4.png" ||
@@ -28621,6 +28704,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             file: "images/english/telescope-galileo-early-development-basics.png", width: 1254, height: 1254}),
         radio: Object.freeze({id: "radio-guglielmo-marconi-basics",
             file: "images/english/radio-guglielmo-marconi-basics.png", width: 1437, height: 1095}),
+        automobile: Object.freeze({id: "automobile-karl-benz-basics",
+            file: "images/english/automobile-karl-benz-basics.png", width: 1254, height: 1254}),
         caves: Object.freeze({id: "caves-and-cave-systems-basics",
             file: "images/english/caves-and-cave-systems-basics.png", width: 1536, height: 1024})
     });
@@ -33399,6 +33484,257 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    let automobileContext = null;
+    let automobileSession = null;
+    let automobileStopPress = null;
+    function expireAutomobile() {
+        const context = automobileContext;
+        if (!context) return;
+        automobileContext = null;
+        if (automobileSession && automobileSession.context === context) clearAutomobileSession(null, true);
+        context.observer.disconnect();
+        const active = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        const entry = active && forcesEntries.get(active);
+        if (entry && entry.context === context && typeof closeEnglishImageTTSMenu === "function")
+            closeEnglishImageTTSMenu();
+        if (context.overlayCleanup) context.overlayCleanup();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        forcesOrigins.delete(context.image);
+    }
+    function processAutomobileMutations(context, records) {
+        if (context !== automobileContext) return;
+        for (const mutation of records) {
+            if (mutation.type === "attributes" && mutation.target === context.image ||
+                mutation.type === "childList" && Array.from(mutation.removedNodes || []).some(node =>
+                    node === context.image || node && typeof node.contains === "function" && node.contains(context.image))) {
+                expireAutomobile();
+                return;
+            }
+        }
+    }
+    function automobileIdentityValid(context) {
+        const {image, root, container, diagram} = context, source = formalSourceAllowlist.automobile;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === source.id || entry.file === source.file)) : [];
+        return image.isConnected && root.isConnected && root === document.getElementById("ai-response") &&
+            container.isConnected && root.contains(container) && container.contains(image) &&
+            image.getAttribute("src") === source.file &&
+            image.getAttribute("data-english-image-library-id") === source.id &&
+            image.getAttribute("data-english-image-library-file") === source.file &&
+            matches.length === 1 && matches[0] === diagram && diagram.id === source.id &&
+            diagram.file === source.file && !Object.prototype.hasOwnProperty.call(diagram, "images");
+    }
+    function isTrustedAutomobileNode(image) {
+        const context = automobileContext, source = formalSourceAllowlist.automobile;
+        if (!context) return false;
+        processAutomobileMutations(context, context.observer.takeRecords());
+        if (context !== automobileContext || image !== context.image || forcesOrigins.get(image) !== context) return false;
+        const valid = automobileIdentityValid(context) && image.complete === true &&
+            image.naturalWidth === source.width && image.naturalHeight === source.height;
+        if (!valid) expireAutomobile();
+        return Boolean(valid);
+    }
+    // Internal source-to-record resolution grants no trigger or playback permission.
+    function resolveAutomobileRecord(image) {
+        const source = formalSourceAllowlist.automobile;
+        if (!isTrustedAutomobileNode(image) || typeof imageTTSData === "undefined" || !imageTTSData)
+            return null;
+        const record = imageTTSData[source.file];
+        return validateEnglishAutomobileRecord(record, source.file);
+    }
+    // Private entry identity validation; this alone does not authorize playback.
+    function resolveAutomobileEntry(node) {
+        const context = automobileContext, entry = node && forcesEntries.get(node);
+        if (!context || !entry || entry.context !== context || !node.isConnected ||
+            !context.wrapper || !context.wrapper.isConnected || !context.wrapper.contains(node) ||
+            !context.wrapper.contains(context.image)) return null;
+        const record = resolveAutomobileRecord(context.image);
+        const panel = node._englishImageTTSImageTextPanel;
+        const item = node._englishImageTTSImageTextItem, region = entry.region;
+        if (!record || node._englishImageTTSImageTextRecord !== record ||
+            !record.panels.includes(panel) || panel.items[0] !== item || panel.tapRegions[0] !== region ||
+            node._englishImageTTSImageTextRegion !== region || region.unitId !== item.itemId) return null;
+        const r = node.getBoundingClientRect(), imageRect = context.image.getBoundingClientRect();
+        const b = region.bounds;
+        if (!r || !imageRect || ![r.left, r.top, r.width, r.height, imageRect.left,
+            imageRect.top, imageRect.width, imageRect.height].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || imageRect.width <= 0 || imageRect.height <= 0 ||
+            Math.abs(r.left - (imageRect.left + imageRect.width * b.xPct / 100)) > 1 ||
+            Math.abs(r.top - (imageRect.top + imageRect.height * b.yPct / 100)) > 1 ||
+            Math.abs(r.width - imageRect.width * b.widthPct / 100) > 1 ||
+            Math.abs(r.height - imageRect.height * b.heightPct / 100) > 1) return null;
+        return {record, panel, item, region};
+    }
+    // Session identity is private and never grants speech or Stop ownership by itself.
+    function beginAutomobileSession(trigger, items) {
+        const entry = resolveAutomobileEntry(trigger), context = automobileContext;
+        if (!entry || !context || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Array.isArray(items) || items.length !== 1 || items[0] !== entry.item ||
+            englishTTSState.imageTextSequenceTrigger !== trigger ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const token = Object.freeze({});
+        automobileSession = {token, context, trigger, image: context.image, record: entry.record,
+            panel: entry.panel, item: entry.item, region: entry.region,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getAutomobileSession(token) {
+        const session = automobileSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveAutomobileEntry(session.trigger);
+        if (automobileSession !== session || session.context !== automobileContext ||
+            session.image !== session.context.image || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !entry || entry.record !== session.record || entry.panel !== session.panel ||
+            entry.item !== session.item || entry.region !== session.region) {
+            if (automobileSession === session) clearAutomobileSession(session.trigger, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.image, record: session.record,
+            panel: session.panel, item: session.item, region: session.region, generation: session.generation});
+    }
+    function getAutomobileStopContext(trigger) {
+        const session = automobileSession;
+        return session && session.trigger === trigger ? getAutomobileSession(session.token) : null;
+    }
+    function captureAutomobileStopPress(button) {
+        const session = automobileSession;
+        automobileStopPress = session && getAutomobileSession(session.token) ? {button, session} : null;
+    }
+    function handleAutomobileStopClick(button) {
+        const press = automobileStopPress;
+        automobileStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(automobileSession), stopped: false};
+        const session = press.session;
+        if (automobileSession !== session || !getAutomobileSession(session.token))
+            return {handled: true, stopped: false};
+        clearAutomobileSession(session.trigger, true);
+        return {handled: true, stopped: true};
+    }
+    function clearAutomobileSession(trigger = null, cancelActive = false) {
+        const session = automobileSession;
+        if (!session || trigger && session.trigger !== trigger) return;
+        automobileSession = null;
+        if (cancelActive && typeof englishTTSState !== "undefined" && englishTTSState &&
+            englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function")
+            cancelEnglishImageTTSImageTextSequence(true);
+    }
+    // Menu-only entries remain separate from the fail-closed playback resolver.
+    function createAutomobileOverlay(context) {
+        const image = context.image, wrapper = context.wrapper;
+        const record = resolveAutomobileRecord(image);
+        if (!record || !wrapper || !wrapper.contains(image)) return false;
+        const layer = document.createElement("div");
+        layer.className = "automobile-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        for (const panel of record.panels) {
+            const item = panel.items[0], region = panel.tapRegions[0], b = region.bounds;
+            const node = document.createElement("button");
+            node.type = "button";
+            node.className = "image-tts-image-text-hit-area automobile-hit-area";
+            node.hidden = false;
+            node.setAttribute("aria-label", "Automobile 第 " + panel.panelId + " 格：" + item.sourceText);
+            node.setAttribute("aria-haspopup", "true");
+            node.setAttribute("aria-expanded", "false");
+            node.setAttribute("aria-controls", "english-image-tts-menu");
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%",
+                pointerEvents: drawMode === "select" ? "auto" : "none"});
+            layer.appendChild(node);
+            forcesEntries.set(node, {context, region});
+            node.addEventListener("click", event => {
+                const entry = resolveAutomobileEntry(node);
+                if (appState.subjectMode !== "english" || drawMode !== "select" ||
+                    !entry || entry.record !== record || entry.panel !== panel ||
+                    entry.item !== item || entry.region !== region ||
+                    typeof document.elementFromPoint !== "function") return;
+                const ir = image.getBoundingClientRect(), wr = wrapper.getBoundingClientRect(), r = node.getBoundingClientRect();
+                const good = v => v && [v.left, v.top, v.width, v.height].every(Number.isFinite) && v.width > 0 && v.height > 0;
+                const style = window.getComputedStyle(node), viewport = window.visualViewport;
+                const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+                const right = left + (viewport ? viewport.width : window.innerWidth);
+                const bottom = top + (viewport ? viewport.height : window.innerHeight);
+                if (!good(ir) || !good(wr) || !good(r) || r.width < 44 || r.height < 44 ||
+                    node.hidden || node.disabled || style.display === "none" || style.visibility !== "visible" ||
+                    style.pointerEvents === "none" || ![left,top,right,bottom].every(Number.isFinite) ||
+                    r.left < left || r.top < top || r.left+r.width > right || r.top+r.height > bottom ||
+                    Math.abs(ir.left-wr.left) > 1 || Math.abs(ir.top-wr.top) > 1 ||
+                    Math.abs(ir.width-wr.width) > 1 || Math.abs(ir.height-wr.height) > 1 ||
+                    Math.abs(r.left-(ir.left+ir.width*b.xPct/100)) > 1 ||
+                    Math.abs(r.top-(ir.top+ir.height*b.yPct/100)) > 1 ||
+                    Math.abs(r.width-ir.width*b.widthPct/100) > 1 ||
+                    Math.abs(r.height-ir.height*b.heightPct/100) > 1) return;
+                const ix = Math.min(6, r.width/4), iy = Math.min(6, r.height/4);
+                if (![[r.left+r.width/2,r.top+r.height/2],[r.left+ix,r.top+iy],
+                    [r.left+r.width-ix,r.top+iy],[r.left+ix,r.top+r.height-iy],
+                    [r.left+r.width-ix,r.top+r.height-iy]].every(([x,y]) => document.elementFromPoint(x,y) === node)) return;
+                const menu = englishImageTTSOverlayState.menu;
+                if (!menu) return;
+                event.stopPropagation();
+                closeEnglishImageTTSMenu();
+                englishImageTTSOverlayState.activeTrigger = node;
+                node.setAttribute("aria-expanded", "true");
+                menu.classList.remove("is-tap-regions-dialogue");
+                menu.setAttribute("aria-label", "Automobile 第 " + panel.panelId + " 格朗讀選項");
+                while (menu.firstChild) menu.removeChild(menu.firstChild);
+                for (const label of ["🔊 朗讀此句", "🔊 朗讀本格"]) {
+                    const option = createEnglishImageTTSMenuButton(label, label, () => {
+                        const entry = resolveAutomobileEntry(node);
+                        if (!entry || entry.record !== record || entry.panel !== panel || entry.item !== item ||
+                            drawMode !== "select" || appState.subjectMode !== "english") return;
+                        speakEnglishImageTTSImageTextSequence(node, [item], "Automobile 已朗讀完成。");
+                    });
+                    menu.appendChild(option);
+                }
+                menu.hidden = false;
+                menu.style.visibility = "hidden";
+                positionEnglishImageTTSMenu();
+            });
+        }
+        wrapper.appendChild(layer);
+        context.overlayCleanup = () => layer.remove();
+        return true;
+    }
+    function registerAutomobile(root, container, image, diagram) {
+        expireAutomobile();
+        if (!root || !container || !image || !diagram || typeof MutationObserver !== "function") return;
+        const context = {root, container, image, diagram, observer: null, load: null, error: null};
+        if (!automobileIdentityValid(context)) return;
+        const wrapper = wrapEnglishImageForTTS(image);
+        if (!wrapper || !wrapper.contains(image) || !container.contains(wrapper)) return;
+        wrapper.dataset.imageTtsAssetFile = formalSourceAllowlist.automobile.file;
+        context.wrapper = wrapper;
+        context.observer = new MutationObserver(records => processAutomobileMutations(context, records));
+        context.load = () => {
+            if (automobileContext !== context) return;
+            processAutomobileMutations(context, context.observer.takeRecords());
+            if (automobileContext !== context) return;
+            const source = formalSourceAllowlist.automobile;
+            if (!automobileIdentityValid(context) || image.complete !== true ||
+                image.naturalWidth !== source.width || image.naturalHeight !== source.height) {
+                expireAutomobile();
+                return;
+            }
+            forcesOrigins.set(image, context);
+            if (!context.overlayCreated) context.overlayCreated = createAutomobileOverlay(context);
+        };
+        context.error = () => { if (automobileContext === context) expireAutomobile(); };
+        automobileContext = context;
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+    }
     function expireForces() {
         if (!forcesContext) return;
         const expired = forcesContext;
@@ -33964,6 +34300,7 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         expireMicroscope();
         expireTelescope();
         expireRadio();
+        expireAutomobile();
         expireCaves();
         ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.expire();
         ENGLISH_LIGHT_BULB_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
@@ -34480,6 +34817,16 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         const trustedRadioSpec = radioDiagram && diagrams.filter(entry => entry === radioDiagram).length === 1 &&
             radioSpecs.length === 1 && radioSpecs[0].diagram === radioDiagram ? radioSpecs[0] : null;
 
+        const automobileSource = formalSourceAllowlist.automobile;
+        const automobileMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === automobileSource.id || entry.file === automobileSource.file)) : [];
+        const automobileDiagram = automobileMatches.length === 1 && automobileMatches[0].id === automobileSource.id &&
+            automobileMatches[0].file === automobileSource.file && !Object.prototype.hasOwnProperty.call(automobileMatches[0], "images")
+            ? automobileMatches[0] : null;
+        const automobileSpecs = specs.filter(spec => spec.imageData.file === automobileSource.file);
+        const trustedAutomobileSpec = automobileDiagram && diagrams.filter(entry => entry === automobileDiagram).length === 1 &&
+            automobileSpecs.length === 1 && automobileSpecs[0].diagram === automobileDiagram ? automobileSpecs[0] : null;
+
         const batteryMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === ENGLISH_BATTERY_IMAGE_ID || entry.file === ENGLISH_BATTERY_ASSET_FILE)) : [];
         const canonicalBattery = batteryMatches.length === 1 &&
@@ -34641,6 +34988,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
                 if (spec === trustedRadioSpec) {
                     image.setAttribute("data-english-image-library-id", radioSource.id);
                     image.setAttribute("data-english-image-library-file", radioSource.file);
+                }
+                if (spec === trustedAutomobileSpec) {
+                    image.setAttribute("data-english-image-library-id", automobileSource.id);
+                    image.setAttribute("data-english-image-library-file", automobileSource.file);
                 }
                 if (spec === trustedBatterySpec) {
                     image.setAttribute("data-english-image-library-id", ENGLISH_BATTERY_IMAGE_ID);
@@ -34861,6 +35212,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (trustedRadioSpec && radioRendered) {
             registerRadio(responseRoot, diagramContainer, radioRendered.image, radioDiagram);
         }
+        const automobileRendered = renderedSpecs.find(entry => entry.spec === trustedAutomobileSpec);
+        if (trustedAutomobileSpec && automobileRendered) {
+            registerAutomobile(responseRoot, diagramContainer, automobileRendered.image, automobileDiagram);
+        }
         return answerRoot;
     }
 
@@ -34901,6 +35256,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureTelescopeStopPress, handleTelescopeStopClick,
         resolveRadioEntry, beginRadioSession, getRadioSession, getRadioStopContext, clearRadioSession,
         captureRadioStopPress, handleRadioStopClick,
+        resolveAutomobileEntry, beginAutomobileSession, getAutomobileSession, getAutomobileStopContext, clearAutomobileSession,
+        captureAutomobileStopPress, handleAutomobileStopClick,
         resolveCavesEntry, beginCavesSession, getCavesSession, getCavesStopContext, clearCavesSession,
         captureCavesStopPress, handleCavesStopClick,
         beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
@@ -39354,6 +39711,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (isEnglishMicroscopeItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishTelescopeItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishRadioItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (isEnglishAutomobileItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishCavesItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishForcesV4ItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishEvolutionImageTTSItemText(record, item)) return item.ttsText;
@@ -39683,6 +40041,12 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextPanel &&
         trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
     if (isRadio && (!radioUnit || selectedSpeechUnitText !== null)) return false;
+    const isAutomobile = isEnglishAutomobileRecord(record);
+    const automobileUnit = isAutomobile && itemList.length === 1 &&
+        trigger._englishImageTTSImageTextItem === itemList[0] &&
+        trigger._englishImageTTSImageTextPanel &&
+        trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
+    if (isAutomobile && (!automobileUnit || selectedSpeechUnitText !== null)) return false;
     const forcesPanel = isForcesV4 && trigger._englishImageTTSImageTextPanel;
     const forcesUnit = isForcesV4 && forcesPanel && record.panels.includes(forcesPanel) &&
         itemList.length === 1 && itemList[0] === trigger._englishImageTTSImageTextItem &&
@@ -40378,7 +40742,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -40515,7 +40879,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -40697,6 +41061,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const automobileToken = isAutomobile
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginAutomobileSession(trigger, itemList) : null;
+    if (isAutomobile && !automobileToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Automobile 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -40725,7 +41097,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isCaves || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getCavesSession(cavesToken))) &&
         (!isMicroscope || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getMicroscopeSession(microscopeToken))) &&
         (!isTelescope || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getTelescopeSession(telescopeToken))) &&
-        (!isRadio || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRadioSession(radioToken)));
+        (!isRadio || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRadioSession(radioToken))) &&
+        (!isAutomobile || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAutomobileSession(automobileToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -40886,6 +41259,12 @@ function speakEnglishImageTTSImageTextSequence(
         if (isRadio && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Radio：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isAutomobile && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Automobile：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -44753,6 +45132,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureMicroscopeStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTelescopeStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRadioStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
@@ -44776,6 +45156,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureMicroscopeStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTelescopeStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRadioStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
             }
         });
@@ -44874,6 +45255,11 @@ function initializeEnglishTTS() {
             const radio = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleRadioStopClick(floatingStopButton);
             if (radio.handled) {
                 if (radio.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
+            if (automobile.handled) {
+                if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const forces = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleForcesStopClick(floatingStopButton, event);
