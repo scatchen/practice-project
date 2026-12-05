@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/moraines-basics.png": (() => {
+        const rows = [
+            ["A glacier moves slowly downhill.", 65, 200, 450, 285],
+            ["The glacier carries rocks and soil.", 700, 200, 1050, 285],
+            ["The glacier leaves rocks behind.", 75, 750, 380, 835],
+            ["Moraine can form along the sides or at the end.", 715, 750, 1090, 835]
+        ];
+        return {
+            imageId: "moraines-basics",
+            assetFile: "images/english/moraines-basics.png",
+            contentType: "image-text", layout: "custom-moraines-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/glacial-valleys-basics.png": (() => {
         const rows = [
             ["A river valley is usually V-shaped.", 65, 95, 560, 190],

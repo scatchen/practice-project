@@ -5923,6 +5923,25 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
             fixedStopAriaLabel: "停止 GlacialValleys 英文朗讀",
             stopControlClass: "is-image-tts-image-text-stop-control"});
     }
+    if (isEnglishMorainesRecord(record)) {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getMorainesStopContext(trigger);
+        if (!button || !wrapper || !session || session.record !== record ||
+            !wrapper.contains(trigger) || wrapper.dataset.imageTtsAssetFile !== record.assetFile ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            trigger._englishImageTTSImageTextActiveItem !== session.item ||
+            getEnglishImageTTSRecord(record.assetFile, trigger) !== record) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        return placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: session.region.bounds,
+            avoidBounds: record.panels.flatMap(panel => panel.tapRegions.map(region => region.bounds)),
+            avoidRects: []
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Moraines 英文朗讀",
+            stopControlClass: "is-image-tts-image-text-stop-control"});
+    }
     if (!isEnglishForcesV4Record(record))
         ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.releaseForcesStopForOtherPlayback(button);
     const activePanel = trigger && trigger._englishImageTTSImageTextActivePanel;
@@ -7003,6 +7022,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFjordsSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGlaciersSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGlacialValleysSession(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearMorainesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
         ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearForcesSession(sequenceTrigger);
@@ -12171,6 +12191,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (isEnglishFjordsItemText(record, item)) return true;
     if (isEnglishGlaciersItemText(record, item)) return true;
     if (isEnglishGlacialValleysItemText(record, item)) return true;
+    if (isEnglishMorainesItemText(record, item)) return true;
     if (isEnglishForcesV4ItemText(record, item)) return true;
     if (isEnglishEvolutionImageTTSItemText(record, item)) return true;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return true;
@@ -12807,6 +12828,7 @@ function getEnglishImageTTSImageTextName(record) {
     if (isEnglishFjordsRecord(record)) return "Fjords";
     if (isEnglishGlaciersRecord(record)) return "Glaciers";
     if (isEnglishGlacialValleysRecord(record)) return "GlacialValleys";
+    if (isEnglishMorainesRecord(record)) return "Moraines";
     if (isEnglishForcesV4Record(record)) return "Forces & Motion";
     if (isEnglishEvolutionImageTTSRecord(record)) return "Evolution & Natural Selection";
     if (isEnglishTelegraphImageTTSRecord(record)) return "The Telegraph — Samuel Morse";
@@ -20602,6 +20624,60 @@ function isEnglishGlacialValleysItemText(record, item) {
         record.panels.some(panel => panel.items.includes(item)));
 }
 
+function validateEnglishMorainesRecord(record, assetFile) {
+    const file = "images/english/moraines-basics.png";
+    const rows = [
+        ["A glacier moves slowly downhill.", 65, 200, 450, 285],
+        ["The glacier carries rocks and soil.", 700, 200, 1050, 285],
+        ["The glacier leaves rocks behind.", 75, 750, 380, 835],
+        ["Moraine can form along the sides or at the end.", 715, 750, 1090, 835]
+    ];
+    const keys = (value, expected) => value && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === expected.length && expected.every(key =>
+            Object.prototype.hasOwnProperty.call(value, key));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout",
+            "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus",
+            "sourceImageDimensions", "panels"]) || record.imageId !== "moraines-basics" ||
+        record.assetFile !== file || record.contentType !== "image-text" || record.layout !== "custom-moraines-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) ||
+        record.sourceImageDimensions.width !== 1254 || record.sourceImageDimensions.height !== 1254 ||
+        !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const identities = Object.keys(imageTTSData).filter(key => key === file || imageTTSData[key] &&
+        (imageTTSData[key].imageId === record.imageId || imageTTSData[key].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    for (let i = 0; i < rows.length; i++) {
+        const [text, x1, y1, x2, y2] = rows[i], panel = record.panels[i];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) ||
+            panel.panelId !== i + 1 || panel.readingOrder !== i + 1 ||
+            !Array.isArray(panel.items) || panel.items.length !== 1 ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== 1) return null;
+        const item = panel.items[0], region = panel.tapRegions[0];
+        if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+            item.itemId !== "u" + (i + 1) || item.readingOrder !== 1 || item.type !== "sentence" ||
+            item.sourceText !== text || item.ttsText !== text ||
+            !keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== "p" + (i + 1) + "-body" ||
+            region.unitId !== item.itemId || !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"])) return null;
+        const expected = [x1 / 1254 * 100, y1 / 1254 * 100,
+            (x2 - x1) / 1254 * 100, (y2 - y1) / 1254 * 100];
+        if (!["xPct", "yPct", "widthPct", "heightPct"].every((key, n) =>
+            Number.isFinite(region.bounds[key]) && region.bounds[key] === expected[n])) return null;
+    }
+    return record;
+}
+
+function isEnglishMorainesRecord(record) {
+    return Boolean(record && validateEnglishMorainesRecord(record,
+        "images/english/moraines-basics.png") === record);
+}
+
+function isEnglishMorainesItemText(record, item) {
+    return Boolean(isEnglishMorainesRecord(record) && item &&
+        record.panels.some(panel => panel.items.includes(item)));
+}
+
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
     // A record query requires the privately registered original entry.
@@ -20694,6 +20770,13 @@ function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
             earlyRecord.assetFile === "images/english/glacial-valleys-basics.png")) {
         if (assetFile !== "images/english/glacial-valleys-basics.png" || !trustedTrigger) return null;
         const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveGlacialValleysEntry(trustedTrigger);
+        return entry ? entry.record : null;
+    }
+    if (assetFile === "images/english/moraines-basics.png" || earlyRecord &&
+        (earlyRecord.imageId === "moraines-basics" ||
+            earlyRecord.assetFile === "images/english/moraines-basics.png")) {
+        if (assetFile !== "images/english/moraines-basics.png" || !trustedTrigger) return null;
+        const entry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.resolveMorainesEntry(trustedTrigger);
         return entry ? entry.record : null;
     }
     if (assetFile === "images/english/forces-and-motion-basics-tts-ready-v4.png" ||
@@ -28112,7 +28195,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         glaciers: Object.freeze({id: "glaciers-basics",
             file: "images/english/glaciers-basics.png", width: 1254, height: 1254}),
         glacialValleys: Object.freeze({id: "glacial-valleys-basics",
-            file: "images/english/glacial-valleys-basics.png", width: 1254, height: 1254})
+            file: "images/english/glacial-valleys-basics.png", width: 1254, height: 1254}),
+        moraines: Object.freeze({id: "moraines-basics",
+            file: "images/english/moraines-basics.png", width: 1254, height: 1254})
     });
     const forcesOrigins = new WeakMap();
     const forcesEntries = new WeakMap();
@@ -31383,6 +31468,257 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    let morainesContext = null;
+    let morainesSession = null;
+    let morainesStopPress = null;
+    function expireMoraines() {
+        const context = morainesContext;
+        if (!context) return;
+        morainesContext = null;
+        if (morainesSession && morainesSession.context === context) clearMorainesSession(null, true);
+        context.observer.disconnect();
+        const active = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        const entry = active && forcesEntries.get(active);
+        if (entry && entry.context === context && typeof closeEnglishImageTTSMenu === "function")
+            closeEnglishImageTTSMenu();
+        if (context.overlayCleanup) context.overlayCleanup();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        forcesOrigins.delete(context.image);
+    }
+    function processMorainesMutations(context, records) {
+        if (context !== morainesContext) return;
+        for (const mutation of records) {
+            if (mutation.type === "attributes" && mutation.target === context.image ||
+                mutation.type === "childList" && Array.from(mutation.removedNodes || []).some(node =>
+                    node === context.image || node && typeof node.contains === "function" && node.contains(context.image))) {
+                expireMoraines();
+                return;
+            }
+        }
+    }
+    function morainesIdentityValid(context) {
+        const {image, root, container, diagram} = context, source = formalSourceAllowlist.moraines;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === source.id || entry.file === source.file)) : [];
+        return image.isConnected && root.isConnected && root === document.getElementById("ai-response") &&
+            container.isConnected && root.contains(container) && container.contains(image) &&
+            image.getAttribute("src") === source.file &&
+            image.getAttribute("data-english-image-library-id") === source.id &&
+            image.getAttribute("data-english-image-library-file") === source.file &&
+            matches.length === 1 && matches[0] === diagram && diagram.id === source.id &&
+            diagram.file === source.file && !Object.prototype.hasOwnProperty.call(diagram, "images");
+    }
+    function isTrustedMorainesNode(image) {
+        const context = morainesContext, source = formalSourceAllowlist.moraines;
+        if (!context) return false;
+        processMorainesMutations(context, context.observer.takeRecords());
+        if (context !== morainesContext || image !== context.image || forcesOrigins.get(image) !== context) return false;
+        const valid = morainesIdentityValid(context) && image.complete === true &&
+            image.naturalWidth === source.width && image.naturalHeight === source.height;
+        if (!valid) expireMoraines();
+        return Boolean(valid);
+    }
+    // Internal source-to-record resolution grants no trigger or playback permission.
+    function resolveMorainesRecord(image) {
+        const source = formalSourceAllowlist.moraines;
+        if (!isTrustedMorainesNode(image) || typeof imageTTSData === "undefined" || !imageTTSData)
+            return null;
+        const record = imageTTSData[source.file];
+        return validateEnglishMorainesRecord(record, source.file);
+    }
+    // Private entry identity validation; this alone does not authorize playback.
+    function resolveMorainesEntry(node) {
+        const context = morainesContext, entry = node && forcesEntries.get(node);
+        if (!context || !entry || entry.context !== context || !node.isConnected ||
+            !context.wrapper || !context.wrapper.isConnected || !context.wrapper.contains(node) ||
+            !context.wrapper.contains(context.image)) return null;
+        const record = resolveMorainesRecord(context.image);
+        const panel = node._englishImageTTSImageTextPanel;
+        const item = node._englishImageTTSImageTextItem, region = entry.region;
+        if (!record || node._englishImageTTSImageTextRecord !== record ||
+            !record.panels.includes(panel) || panel.items[0] !== item || panel.tapRegions[0] !== region ||
+            node._englishImageTTSImageTextRegion !== region || region.unitId !== item.itemId) return null;
+        const r = node.getBoundingClientRect(), imageRect = context.image.getBoundingClientRect();
+        const b = region.bounds;
+        if (!r || !imageRect || ![r.left, r.top, r.width, r.height, imageRect.left,
+            imageRect.top, imageRect.width, imageRect.height].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || imageRect.width <= 0 || imageRect.height <= 0 ||
+            Math.abs(r.left - (imageRect.left + imageRect.width * b.xPct / 100)) > 1 ||
+            Math.abs(r.top - (imageRect.top + imageRect.height * b.yPct / 100)) > 1 ||
+            Math.abs(r.width - imageRect.width * b.widthPct / 100) > 1 ||
+            Math.abs(r.height - imageRect.height * b.heightPct / 100) > 1) return null;
+        return {record, panel, item, region};
+    }
+    // Session identity is private and never grants speech or Stop ownership by itself.
+    function beginMorainesSession(trigger, items) {
+        const entry = resolveMorainesEntry(trigger), context = morainesContext;
+        if (!entry || !context || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Array.isArray(items) || items.length !== 1 || items[0] !== entry.item ||
+            englishTTSState.imageTextSequenceTrigger !== trigger ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const token = Object.freeze({});
+        morainesSession = {token, context, trigger, image: context.image, record: entry.record,
+            panel: entry.panel, item: entry.item, region: entry.region,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getMorainesSession(token) {
+        const session = morainesSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveMorainesEntry(session.trigger);
+        if (morainesSession !== session || session.context !== morainesContext ||
+            session.image !== session.context.image || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !entry || entry.record !== session.record || entry.panel !== session.panel ||
+            entry.item !== session.item || entry.region !== session.region) {
+            if (morainesSession === session) clearMorainesSession(session.trigger, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.image, record: session.record,
+            panel: session.panel, item: session.item, region: session.region, generation: session.generation});
+    }
+    function getMorainesStopContext(trigger) {
+        const session = morainesSession;
+        return session && session.trigger === trigger ? getMorainesSession(session.token) : null;
+    }
+    function captureMorainesStopPress(button) {
+        const session = morainesSession;
+        morainesStopPress = session && getMorainesSession(session.token) ? {button, session} : null;
+    }
+    function handleMorainesStopClick(button) {
+        const press = morainesStopPress;
+        morainesStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(morainesSession), stopped: false};
+        const session = press.session;
+        if (morainesSession !== session || !getMorainesSession(session.token))
+            return {handled: true, stopped: false};
+        clearMorainesSession(session.trigger, true);
+        return {handled: true, stopped: true};
+    }
+    function clearMorainesSession(trigger = null, cancelActive = false) {
+        const session = morainesSession;
+        if (!session || trigger && session.trigger !== trigger) return;
+        morainesSession = null;
+        if (cancelActive && typeof englishTTSState !== "undefined" && englishTTSState &&
+            englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function")
+            cancelEnglishImageTTSImageTextSequence(true);
+    }
+    // Menu-only entries remain separate from the fail-closed playback resolver.
+    function createMorainesOverlay(context) {
+        const image = context.image, wrapper = context.wrapper;
+        const record = resolveMorainesRecord(image);
+        if (!record || !wrapper || !wrapper.contains(image)) return false;
+        const layer = document.createElement("div");
+        layer.className = "moraines-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        for (const panel of record.panels) {
+            const item = panel.items[0], region = panel.tapRegions[0], b = region.bounds;
+            const node = document.createElement("button");
+            node.type = "button";
+            node.className = "image-tts-image-text-hit-area moraines-hit-area";
+            node.hidden = false;
+            node.setAttribute("aria-label", "Moraines 第 " + panel.panelId + " 格：" + item.sourceText);
+            node.setAttribute("aria-haspopup", "true");
+            node.setAttribute("aria-expanded", "false");
+            node.setAttribute("aria-controls", "english-image-tts-menu");
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%",
+                pointerEvents: drawMode === "select" ? "auto" : "none"});
+            layer.appendChild(node);
+            forcesEntries.set(node, {context, region});
+            node.addEventListener("click", event => {
+                const entry = resolveMorainesEntry(node);
+                if (appState.subjectMode !== "english" || drawMode !== "select" ||
+                    !entry || entry.record !== record || entry.panel !== panel ||
+                    entry.item !== item || entry.region !== region ||
+                    typeof document.elementFromPoint !== "function") return;
+                const ir = image.getBoundingClientRect(), wr = wrapper.getBoundingClientRect(), r = node.getBoundingClientRect();
+                const good = v => v && [v.left, v.top, v.width, v.height].every(Number.isFinite) && v.width > 0 && v.height > 0;
+                const style = window.getComputedStyle(node), viewport = window.visualViewport;
+                const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+                const right = left + (viewport ? viewport.width : window.innerWidth);
+                const bottom = top + (viewport ? viewport.height : window.innerHeight);
+                if (!good(ir) || !good(wr) || !good(r) || r.width < 44 || r.height < 44 ||
+                    node.hidden || node.disabled || style.display === "none" || style.visibility !== "visible" ||
+                    style.pointerEvents === "none" || ![left,top,right,bottom].every(Number.isFinite) ||
+                    r.left < left || r.top < top || r.left+r.width > right || r.top+r.height > bottom ||
+                    Math.abs(ir.left-wr.left) > 1 || Math.abs(ir.top-wr.top) > 1 ||
+                    Math.abs(ir.width-wr.width) > 1 || Math.abs(ir.height-wr.height) > 1 ||
+                    Math.abs(r.left-(ir.left+ir.width*b.xPct/100)) > 1 ||
+                    Math.abs(r.top-(ir.top+ir.height*b.yPct/100)) > 1 ||
+                    Math.abs(r.width-ir.width*b.widthPct/100) > 1 ||
+                    Math.abs(r.height-ir.height*b.heightPct/100) > 1) return;
+                const ix = Math.min(6, r.width/4), iy = Math.min(6, r.height/4);
+                if (![[r.left+r.width/2,r.top+r.height/2],[r.left+ix,r.top+iy],
+                    [r.left+r.width-ix,r.top+iy],[r.left+ix,r.top+r.height-iy],
+                    [r.left+r.width-ix,r.top+r.height-iy]].every(([x,y]) => document.elementFromPoint(x,y) === node)) return;
+                const menu = englishImageTTSOverlayState.menu;
+                if (!menu) return;
+                event.stopPropagation();
+                closeEnglishImageTTSMenu();
+                englishImageTTSOverlayState.activeTrigger = node;
+                node.setAttribute("aria-expanded", "true");
+                menu.classList.remove("is-tap-regions-dialogue");
+                menu.setAttribute("aria-label", "Moraines 第 " + panel.panelId + " 格朗讀選項");
+                while (menu.firstChild) menu.removeChild(menu.firstChild);
+                for (const label of ["🔊 朗讀此句", "🔊 朗讀本格"]) {
+                    const option = createEnglishImageTTSMenuButton(label, label, () => {
+                        const entry = resolveMorainesEntry(node);
+                        if (!entry || entry.record !== record || entry.panel !== panel || entry.item !== item ||
+                            drawMode !== "select" || appState.subjectMode !== "english") return;
+                        speakEnglishImageTTSImageTextSequence(node, [item], "Moraines 已朗讀完成。");
+                    });
+                    menu.appendChild(option);
+                }
+                menu.hidden = false;
+                menu.style.visibility = "hidden";
+                positionEnglishImageTTSMenu();
+            });
+        }
+        wrapper.appendChild(layer);
+        context.overlayCleanup = () => layer.remove();
+        return true;
+    }
+    function registerMoraines(root, container, image, diagram) {
+        expireMoraines();
+        if (!root || !container || !image || !diagram || typeof MutationObserver !== "function") return;
+        const context = {root, container, image, diagram, observer: null, load: null, error: null};
+        if (!morainesIdentityValid(context)) return;
+        const wrapper = wrapEnglishImageForTTS(image);
+        if (!wrapper || !wrapper.contains(image) || !container.contains(wrapper)) return;
+        wrapper.dataset.imageTtsAssetFile = formalSourceAllowlist.moraines.file;
+        context.wrapper = wrapper;
+        context.observer = new MutationObserver(records => processMorainesMutations(context, records));
+        context.load = () => {
+            if (morainesContext !== context) return;
+            processMorainesMutations(context, context.observer.takeRecords());
+            if (morainesContext !== context) return;
+            const source = formalSourceAllowlist.moraines;
+            if (!morainesIdentityValid(context) || image.complete !== true ||
+                image.naturalWidth !== source.width || image.naturalHeight !== source.height) {
+                expireMoraines();
+                return;
+            }
+            forcesOrigins.set(image, context);
+            if (!context.overlayCreated) context.overlayCreated = createMorainesOverlay(context);
+        };
+        context.error = () => { if (morainesContext === context) expireMoraines(); };
+        morainesContext = context;
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+    }
     function expireForces() {
         if (!forcesContext) return;
         const expired = forcesContext;
@@ -31943,6 +32279,7 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         expireFjords();
         expireGlaciers();
         expireGlacialValleys();
+        expireMoraines();
         ENGLISH_EVOLUTION_FORMAL_SEARCH_ORIGIN.expire();
         ENGLISH_LIGHT_BULB_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
         ENGLISH_LAYERS_OF_THE_EARTH_FORMAL_SEARCH_ORIGIN.expireCurrentContext();
@@ -32398,6 +32735,16 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         const trustedGlacialValleysSpec = glacialValleysDiagram && diagrams.filter(entry => entry === glacialValleysDiagram).length === 1 &&
             glacialValleysSpecs.length === 1 && glacialValleysSpecs[0].diagram === glacialValleysDiagram ? glacialValleysSpecs[0] : null;
 
+        const morainesSource = formalSourceAllowlist.moraines;
+        const morainesMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === morainesSource.id || entry.file === morainesSource.file)) : [];
+        const morainesDiagram = morainesMatches.length === 1 && morainesMatches[0].id === morainesSource.id &&
+            morainesMatches[0].file === morainesSource.file && !Object.prototype.hasOwnProperty.call(morainesMatches[0], "images")
+            ? morainesMatches[0] : null;
+        const morainesSpecs = specs.filter(spec => spec.imageData.file === morainesSource.file);
+        const trustedMorainesSpec = morainesDiagram && diagrams.filter(entry => entry === morainesDiagram).length === 1 &&
+            morainesSpecs.length === 1 && morainesSpecs[0].diagram === morainesDiagram ? morainesSpecs[0] : null;
+
         const batteryMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === ENGLISH_BATTERY_IMAGE_ID || entry.file === ENGLISH_BATTERY_ASSET_FILE)) : [];
         const canonicalBattery = batteryMatches.length === 1 &&
@@ -32535,6 +32882,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
                 if (spec === trustedGlacialValleysSpec) {
                     image.setAttribute("data-english-image-library-id", glacialValleysSource.id);
                     image.setAttribute("data-english-image-library-file", glacialValleysSource.file);
+                }
+                if (spec === trustedMorainesSpec) {
+                    image.setAttribute("data-english-image-library-id", morainesSource.id);
+                    image.setAttribute("data-english-image-library-file", morainesSource.file);
                 }
                 if (spec === trustedBatterySpec) {
                     image.setAttribute("data-english-image-library-id", ENGLISH_BATTERY_IMAGE_ID);
@@ -32731,6 +33082,10 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (trustedGlacialValleysSpec && glacialValleysRendered) {
             registerGlacialValleys(responseRoot, diagramContainer, glacialValleysRendered.image, glacialValleysDiagram);
         }
+        const morainesRendered = renderedSpecs.find(entry => entry.spec === trustedMorainesSpec);
+        if (trustedMorainesSpec && morainesRendered) {
+            registerMoraines(responseRoot, diagramContainer, morainesRendered.image, morainesDiagram);
+        }
         return answerRoot;
     }
 
@@ -32761,6 +33116,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureGlaciersStopPress, handleGlaciersStopClick,
         resolveGlacialValleysEntry, beginGlacialValleysSession, getGlacialValleysSession, getGlacialValleysStopContext, clearGlacialValleysSession,
         captureGlacialValleysStopPress, handleGlacialValleysStopClick,
+        resolveMorainesEntry, beginMorainesSession, getMorainesSession, getMorainesStopContext, clearMorainesSession,
+        captureMorainesStopPress, handleMorainesStopClick,
         beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
         createForcesStopHandler, bindForcesStop, captureForcesStopPress, handleForcesStopClick,
         releaseForcesStopForOtherPlayback };
@@ -37207,6 +37564,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (isEnglishFjordsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishGlaciersItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishGlacialValleysItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (isEnglishMorainesItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishForcesV4ItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishEvolutionImageTTSItemText(record, item)) return item.ttsText;
     if (isEnglishTelegraphImageTTSItemText(record,item)) return getEnglishTTSUnitText(item.ttsText);
@@ -37499,6 +37857,12 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextPanel &&
         trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
     if (isGlacialValleys && (!glacialValleysUnit || selectedSpeechUnitText !== null)) return false;
+    const isMoraines = isEnglishMorainesRecord(record);
+    const morainesUnit = isMoraines && itemList.length === 1 &&
+        trigger._englishImageTTSImageTextItem === itemList[0] &&
+        trigger._englishImageTTSImageTextPanel &&
+        trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
+    if (isMoraines && (!morainesUnit || selectedSpeechUnitText !== null)) return false;
     const forcesPanel = isForcesV4 && trigger._englishImageTTSImageTextPanel;
     const forcesUnit = isForcesV4 && forcesPanel && record.panels.includes(forcesPanel) &&
         itemList.length === 1 && itemList[0] === trigger._englishImageTTSImageTextItem &&
@@ -38194,7 +38558,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -38331,7 +38695,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -38465,6 +38829,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const morainesToken = isMoraines
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginMorainesSession(trigger, itemList) : null;
+    if (isMoraines && !morainesToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Moraines 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -38487,7 +38859,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isSeaCliffs || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSeaCliffsSession(seaCliffsToken))) &&
         (!isFjords || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFjordsSession(fjordsToken))) &&
         (!isGlaciers || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGlaciersSession(glaciersToken))) &&
-        (!isGlacialValleys || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGlacialValleysSession(glacialValleysToken)));
+        (!isGlacialValleys || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGlacialValleysSession(glacialValleysToken))) &&
+        (!isMoraines || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getMorainesSession(morainesToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -38612,6 +38985,12 @@ function speakEnglishImageTTSImageTextSequence(
         if (isGlacialValleys && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("GlacialValleys：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isMoraines && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Moraines：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -42474,6 +42853,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFjordsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGlaciersStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGlacialValleysStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureMorainesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
             if (event.key === "Enter" || event.key === " ") {
@@ -42491,6 +42871,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFjordsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGlaciersStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGlacialValleysStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureMorainesStopPress(floatingStopButton);
             }
         });
         floatingStopButton.addEventListener("click", event => {
@@ -42558,6 +42939,11 @@ function initializeEnglishTTS() {
             const glacialValleys = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleGlacialValleysStopClick(floatingStopButton);
             if (glacialValleys.handled) {
                 if (glacialValleys.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const moraines = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleMorainesStopClick(floatingStopButton);
+            if (moraines.handled) {
+                if (moraines.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const forces = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleForcesStopClick(floatingStopButton, event);
