@@ -23,6 +23,30 @@ const imageTTSData = {
             }))
         };
     })(),
+    "images/english/radio-guglielmo-marconi-basics.png": (() => {
+        const rows = [
+            ["People depended on wires for long-distance communication.", 48, 78, 392, 175],
+            ["Marconi developed wireless telegraphy and experimented with radio signals.", 760, 88, 1000, 220],
+            ["Information is sent through electromagnetic radio waves without wires.", 48, 625, 405, 716],
+            ["Radio made it possible to communicate across long distances and later brought news, music, and entertainment into homes.", 760, 625, 1270, 716]
+        ];
+        return {
+            imageId: "radio-guglielmo-marconi-basics",
+            assetFile: "images/english/radio-guglielmo-marconi-basics.png",
+            contentType: "image-text", layout: "custom-radio-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1437, height: 1095},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1437 * 100, yPct: y1 / 1095 * 100,
+                        widthPct: (x2 - x1) / 1437 * 100, heightPct: (y2 - y1) / 1095 * 100}}]
+            }))
+        };
+    })(),
     "images/english/telescope-galileo-early-development-basics.png": (() => {
         const rows = [
             ["People could only see the sky with their eyes.", 110, 76, 540, 155],
