@@ -23,6 +23,30 @@ const imageTTSData = {
             }))
         };
     })(),
+    "images/english/microscope-early-development-basics.png": (() => {
+        const rows = [
+            ["Scientists could see only objects large enough for the naked eye.", 90, 80, 520, 190],
+            ["Early lens makers experimented with combinations of lenses to magnify tiny objects.", 700, 80, 1200, 190],
+            ["A microscope makes small objects appear larger so people can observe details they cannot see with their eyes.", 65, 715, 390, 850],
+            ["Microscopes helped scientists study cells, microorganisms, and the hidden world around us.", 705, 715, 1210, 825]
+        ];
+        return {
+            imageId: "microscope-early-development-basics",
+            assetFile: "images/english/microscope-early-development-basics.png",
+            contentType: "image-text", layout: "custom-microscope-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/islands-archipelagos-basics.png": (() => {
         const rows = [
             ["An island is land surrounded by water.", 150, 300, 550, 380],
