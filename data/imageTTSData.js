@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/islands-archipelagos-basics.png": (() => {
+        const rows = [
+            ["An island is land surrounded by water.", 150, 300, 550, 380],
+            ["Several islands can form a group.", 800, 300, 1150, 380],
+            ["A group of islands is an archipelago.", 150, 800, 550, 880],
+            ["Islands can have mountains, beaches, and forests.", 665, 808, 1190, 890]
+        ];
+        return {
+            imageId: "islands-archipelagos-basics",
+            assetFile: "images/english/islands-archipelagos-basics.png",
+            contentType: "image-text", layout: "custom-islandsArchipelagos-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/moraines-basics.png": (() => {
         const rows = [
             ["A glacier moves slowly downhill.", 65, 200, 450, 285],
