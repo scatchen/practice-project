@@ -23,6 +23,30 @@ const imageTTSData = {
             }))
         };
     })(),
+    "images/english/telescope-galileo-early-development-basics.png": (() => {
+        const rows = [
+            ["People could only see the sky with their eyes.", 110, 76, 540, 155],
+            ["Galileo used an early telescope to observe the sky.", 725, 76, 1200, 155],
+            ["He saw the Moon’s surface, Jupiter and its moons, and more.", 110, 695, 560, 774],
+            ["The telescope helped people study faraway objects and changed our understanding of the universe.", 725, 698, 1200, 807]
+        ];
+        return {
+            imageId: "telescope-galileo-early-development-basics",
+            assetFile: "images/english/telescope-galileo-early-development-basics.png",
+            contentType: "image-text", layout: "custom-telescope-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/microscope-early-development-basics.png": (() => {
         const rows = [
             ["Scientists could see only objects large enough for the naked eye.", 90, 80, 520, 190],
