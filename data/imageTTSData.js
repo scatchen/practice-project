@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/glacial-valleys-basics.png": (() => {
+        const rows = [
+            ["A river valley is usually V-shaped.", 65, 95, 560, 190],
+            ["A glacier moves through the valley.", 725, 95, 1190, 190],
+            ["Moving ice erodes the valley sides.", 110, 725, 485, 820],
+            ["A glacier can form a U-shaped valley.", 775, 725, 1150, 820]
+        ];
+        return {
+            imageId: "glacial-valleys-basics",
+            assetFile: "images/english/glacial-valleys-basics.png",
+            contentType: "image-text", layout: "custom-glacialValleys-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/glaciers-basics.png": (() => {
         const rows = [
             ["A glacier is a large mass of moving ice.", 60, 95, 470, 180],
