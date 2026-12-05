@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/fjords-basics.png": (() => {
+        const rows = [
+            ["A glacier forms a deep U-shaped valley.", 120, 200, 510, 290],
+            ["The sea fills the glacial valley.", 900, 192, 1160, 272],
+            ["A fjord is a long, narrow sea inlet.", 120, 758, 510, 848],
+            ["Fjords have steep sides and deep water.", 745, 758, 1150, 848]
+        ];
+        return {
+            imageId: "fjords-basics",
+            assetFile: "images/english/fjords-basics.png",
+            contentType: "image-text", layout: "custom-fjords-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/sea-cliffs-basics.png": (() => {
         const rows = [
             ["A sea cliff is a steep rock wall by the sea.", 45, 100, 470, 200],
