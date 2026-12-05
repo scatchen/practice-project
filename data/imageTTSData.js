@@ -1,4 +1,28 @@
 const imageTTSData = {
+    "images/english/caves-and-cave-systems-basics.png": (() => {
+        const rows = [
+            ["A cave has an entrance that leads underground.", 460, 130, 730, 240],
+            ["A cave can have long passages underground.", 1290, 130, 1505, 240],
+            ["Some caves have large underground chambers.", 505, 550, 740, 660],
+            ["Connected passages can form a large cave system.", 1285, 550, 1505, 660]
+        ];
+        return {
+            imageId: "caves-and-cave-systems-basics",
+            assetFile: "images/english/caves-and-cave-systems-basics.png",
+            contentType: "image-text", layout: "custom-caves-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2 - x1) / 1536 * 100, heightPct: (y2 - y1) / 1024 * 100}}]
+            }))
+        };
+    })(),
     "images/english/islands-archipelagos-basics.png": (() => {
         const rows = [
             ["An island is land surrounded by water.", 150, 300, 550, 380],
