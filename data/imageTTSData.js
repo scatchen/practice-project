@@ -47,6 +47,30 @@ const imageTTSData = {
             }))
         };
     })(),
+    "images/english/human-body-basics.png": (() => {
+        const rows = [
+            ["Our bodies are amazing! They work together like a team.", 45, 285, 195, 385],
+            ["We breathe in oxygen and breathe out carbon dioxide.", 690, 290, 815, 385],
+            ["Your heart pumps blood through your body about 100,000 times every day!", 55, 800, 200, 905],
+            ["Good food gives us energy and helps us grow!", 1095, 810, 1215, 890]
+        ];
+        return {
+            imageId: "human-body-basics",
+            assetFile: "images/english/human-body-basics.png",
+            contentType: "image-text", layout: "custom-humanBodyBubble-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: rows.map(([text, x1, y1, x2, y2], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: [{itemId: "u" + (i + 1), readingOrder: 1, type: "sentence",
+                    sourceText: text, ttsText: text}],
+                tapRegions: [{regionId: "p" + (i + 1) + "-body", unitId: "u" + (i + 1),
+                    bounds: {xPct: x1 / 1254 * 100, yPct: y1 / 1254 * 100,
+                        widthPct: (x2 - x1) / 1254 * 100, heightPct: (y2 - y1) / 1254 * 100}}]
+            }))
+        };
+    })(),
     "images/english/radio-guglielmo-marconi-basics.png": (() => {
         const rows = [
             ["People depended on wires for long-distance communication.", 48, 78, 392, 175],
