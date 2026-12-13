@@ -5676,6 +5676,23 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    const fossilsSession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsStopContext(trigger);
+    if (fossilsSession) {
+        if (!button || !wrapper || fossilsSession.record !== record || !wrapper.contains(trigger) ||
+            !wrapper.contains(fossilsSession.image) || wrapper.dataset.imageTtsAssetFile !== record.assetFile ||
+            trigger._englishImageTTSImageTextActivePanel !== fossilsSession.panel ||
+            !fossilsSession.items.includes(trigger._englishImageTTSImageTextActiveItem)) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        return placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: fossilsSession.region.bounds,
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: []
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Fossils 英文朗讀",
+            stopControlClass: "is-image-tts-image-text-stop-control"});
+    }
     if (isEnglishDesertsRecord(record)) {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDesertsStopContext(trigger);
         if (!button || !wrapper || !session || session.record !== record ||
@@ -7162,6 +7179,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRadioSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAutomobileSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearHumanBodyBubbleSession(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCavesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
@@ -12318,6 +12336,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (isEnglishFossilsItemText(record, item)) return true;
     if (isEnglishDesertsItemText(record, item)) return true;
     if (isEnglishOasesItemText(record, item)) return true;
     if (isEnglishValleysItemText(record, item)) return true;
@@ -21210,8 +21229,63 @@ function isEnglishHumanBodyBubbleItemText(record, item) {
         record.panels.some(panel => panel.items.includes(item)));
 }
 
+// Data-only Fossils record: playback remains disabled until trusted-source integration.
+function validateEnglishFossilsRecord(record, assetFile) {
+    const file = "images/english/fossils-and-dinosaurs-basics.png";
+    const rows = [
+        [["Fossils are the remains or traces of ancient life that are preserved in rock."], [[345,225,570,355]]],
+        [["Dinosaurs lived on Earth millions of years ago.", "We learn about them from fossils."], [[1000,225,1285,345]]],
+        [["The organism dies and is buried by sediment.", "Over time, the soft parts decay and minerals fill the bones.", "The fossil is formed in rock."], [[450,745,635,845], [450,880,635,980], [450,1020,635,1120]]],
+        [["Fossils help us understand the history of life on Earth, including how dinosaurs lived, what they ate, and how they became extinct."], [[950,740,1165,865]]]
+    ];
+    const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+        Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+        record.imageId !== "fossils-and-dinosaurs-basics" || record.assetFile !== file ||
+        record.contentType !== "image-text" || record.layout !== "custom-fossils-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1312 ||
+        record.sourceImageDimensions.height !== 1199 || !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const identities = Object.keys(imageTTSData).filter(k => k === file || imageTTSData[k] &&
+        (imageTTSData[k].imageId === record.imageId || imageTTSData[k].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    const firstIds = [1, 2, 4, 7];
+    for (let i = 0; i < rows.length; i++) {
+        const [texts, rects] = rows[i], panel = record.panels[i];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) || panel.panelId !== i + 1 ||
+            panel.readingOrder !== i + 1 || !Array.isArray(panel.items) || panel.items.length !== texts.length ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== rects.length) return null;
+        for (let j = 0; j < texts.length; j++) {
+            const item = panel.items[j];
+            if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+                item.itemId !== "u" + (firstIds[i] + j) || item.readingOrder !== j + 1 ||
+                item.type !== "sentence" || item.sourceText !== texts[j] || item.ttsText !== texts[j]) return null;
+        }
+        for (let j = 0; j < rects.length; j++) {
+            const region = panel.tapRegions[j], [x1, y1, x2, y2] = rects[j];
+            if (!keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== "p" + (i + 1) + "-" + (j + 1) ||
+                region.unitId !== "u" + (firstIds[i] + j) || !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"])) return null;
+            const expected = [x1 / 1312 * 100, y1 / 1199 * 100, (x2 - x1) / 1312 * 100, (y2 - y1) / 1199 * 100];
+            if (!["xPct", "yPct", "widthPct", "heightPct"].every((k, n) => Number.isFinite(region.bounds[k]) && region.bounds[k] === expected[n])) return null;
+        }
+    }
+    return record;
+}
+
+function isEnglishFossilsItemText(record, item) {
+    return Boolean(record && item && validateEnglishFossilsRecord(record,
+        "images/english/fossils-and-dinosaurs-basics.png") === record &&
+        record.panels.some(panel => panel.items.includes(item)));
+}
+
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
+    // Fail closed until the Fossils trusted-source and playback integration is implemented.
+    if (assetFile === "images/english/fossils-and-dinosaurs-basics.png" || earlyRecord &&
+        (earlyRecord.imageId === "fossils-and-dinosaurs-basics" ||
+            earlyRecord.assetFile === "images/english/fossils-and-dinosaurs-basics.png")) return null;
     // A record query requires the privately registered original entry.
     if (assetFile === "images/english/deserts-sand-dunes-basics.png" || earlyRecord &&
         (earlyRecord.imageId === "deserts-sand-dunes-basics" ||
@@ -33820,6 +33894,319 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Fossils phase 2: private source/session primitives only. No renderer or playback is connected.
+    const fossilsFile = "images/english/fossils-and-dinosaurs-basics.png";
+    const fossilsId = "fossils-and-dinosaurs-basics";
+    let fossilsContext = null, fossilsSession = null, fossilsMenuSession = null, fossilsRenderEpoch = 0;
+    let fossilsStopPress = null;
+    const fossilsRendererOrigins = new WeakMap();
+    const fossilsPlaybackHandoffs = new WeakMap();
+    const fossilsPendingOrigins = new Set();
+    const fossilsEntries = new WeakMap();
+    function clearFossilsSession(token, cancelActive = false) {
+        const session = fossilsSession;
+        if (!session || session.token !== token) return false;
+        fossilsSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function") cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function expireFossils() {
+        const context = fossilsContext;
+        if (!context) return;
+        fossilsContext = null;
+        if (fossilsMenuSession && fossilsMenuSession.context === context) fossilsMenuSession = null;
+        fossilsRendererOrigins.delete(context.image);
+        if (fossilsSession && fossilsSession.context === context) clearFossilsSession(fossilsSession.token, true);
+        const active = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        if (active && context.nodes.has(active) && typeof closeEnglishImageTTSMenu === "function") closeEnglishImageTTSMenu();
+        if (context.overlayCleanup) context.overlayCleanup();
+        context.observer.disconnect();
+    }
+    function fossilsIdentityValid(context) {
+        const {root, container, image, diagram} = context;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(x => x && (x.id === fossilsId || x.file === fossilsFile)) : [];
+        return root.isConnected && root === document.getElementById("ai-response") && container.isConnected &&
+            root.contains(container) && image.isConnected && container.contains(image) &&
+            image.getAttribute("src") === fossilsFile && image.getAttribute("data-english-image-library-id") === fossilsId &&
+            image.getAttribute("data-english-image-library-file") === fossilsFile && image.complete === true &&
+            image.naturalWidth === 1312 && image.naturalHeight === 1199 && matches.length === 1 &&
+            matches[0] === diagram && diagram.id === fossilsId && diagram.file === fossilsFile &&
+            !Object.prototype.hasOwnProperty.call(diagram, "images");
+    }
+    function processFossilsMutations(context, records) {
+        if (fossilsContext !== context) return;
+        if (Array.from(records || []).some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image))) || !fossilsIdentityValid(context)) expireFossils();
+    }
+    function registerFossilsSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function") return false;
+        const context = {root, container, image, diagram, observer: null, nodes: new Set()};
+        const origin = image && fossilsRendererOrigins.get(image);
+        if (!origin || origin.epoch !== fossilsRenderEpoch || origin.root !== root ||
+            origin.container !== container || origin.diagram !== diagram ||
+            !root || !container || !image || !diagram || !fossilsIdentityValid(context) ||
+            !validateEnglishFossilsRecord(imageTTSData[fossilsFile], fossilsFile)) return false;
+        expireFossils();
+        context.observer = new MutationObserver(records => processFossilsMutations(context, records));
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        fossilsContext = context;
+        return true;
+    }
+    // Called only by the future trusted renderer, never by DOM attributes or user input.
+    function registerFossilsEntry(node, panel, region) {
+        const context = fossilsContext, record = context && validateEnglishFossilsRecord(imageTTSData[fossilsFile], fossilsFile);
+        if (!context || !record || !fossilsIdentityValid(context) || !node || !node.isConnected ||
+            !context.container.contains(node) || !record.panels.includes(panel) || !panel.tapRegions.includes(region) ||
+            context.nodes.size >= 6 || Array.from(context.nodes).some(n => fossilsEntries.get(n).region === region)) return false;
+        const item = panel.items.find(x => x.itemId === region.unitId);
+        if (!item) return false;
+        context.nodes.add(node);
+        fossilsEntries.set(node, {context, record, panel, region, item});
+        return true;
+    }
+    function resolveFossilsIdentity(node) {
+        const context = fossilsContext, entry = node && fossilsEntries.get(node);
+        if (!context || !entry || entry.context !== context) return null;
+        processFossilsMutations(context, context.observer.takeRecords());
+        if (fossilsContext !== context || !fossilsIdentityValid(context)) { expireFossils(); return null; }
+        const record = validateEnglishFossilsRecord(imageTTSData[fossilsFile], fossilsFile);
+        if (!node.isConnected || !context.container.contains(node) || !record || record !== entry.record ||
+            !record.panels.includes(entry.panel) || !entry.panel.items.includes(entry.item) ||
+            !entry.panel.tapRegions.includes(entry.region) || entry.region.unitId !== entry.item.itemId) return null;
+        return entry;
+    }
+    function resolveFossilsEntry(node) {
+        const entry = resolveFossilsIdentity(node);
+        if (!entry) return null;
+        const r = node.getBoundingClientRect(), image = fossilsContext.image.getBoundingClientRect(), b = entry.region.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            Math.abs(r.left - (image.left + image.width * b.xPct / 100)) > 1 ||
+            Math.abs(r.top - (image.top + image.height * b.yPct / 100)) > 1 ||
+            Math.abs(r.width - image.width * b.widthPct / 100) > 1 ||
+            Math.abs(r.height - image.height * b.heightPct / 100) > 1) return null;
+        return entry;
+    }
+    function beginFossilsSession(trigger, items, mode) {
+        const entry = resolveFossilsEntry(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" || !Array.isArray(items) ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const panel = entry.panel;
+        const single = mode === "single" && items.length === 1 &&
+            (items[0] === entry.item || panel.panelId === 2 && panel.items.includes(items[0]));
+        const whole = mode === "panel" && items.length === panel.items.length && panel.items.every((item, i) => item === items[i]);
+        if (!single && !whole) return null;
+        const token = Object.freeze({});
+        fossilsSession = {token, context: fossilsContext, trigger, record: entry.record, panel, region: entry.region,
+            item: entry.item, items: Object.freeze(items.slice()), mode, generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getFossilsSession(token) {
+        const session = fossilsSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveFossilsIdentity(session.trigger);
+        if (fossilsSession !== session || session.context !== fossilsContext || !entry || entry.record !== session.record ||
+            entry.panel !== session.panel || entry.item !== session.item || entry.region !== session.region ||
+            appState.subjectMode !== "english" || englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation) {
+            if (fossilsSession === session) clearFossilsSession(session.token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, record: session.record,
+            panel: session.panel, item: session.item, region: session.region, items: session.items,
+            mode: session.mode, generation: session.generation});
+    }
+    function getFossilsStopContext(trigger) {
+        const session = fossilsSession;
+        return session && session.trigger === trigger ? getFossilsSession(session.token) : null;
+    }
+    function clearFossilsSessionForTrigger(trigger) {
+        const session = fossilsSession;
+        if (!session || !trigger || session.trigger !== trigger) return false;
+        return clearFossilsSession(session.token);
+    }
+    function captureFossilsStopPress(button) {
+        const session = fossilsSession;
+        fossilsStopPress = session && getFossilsSession(session.token) ? {button, session} : null;
+    }
+    function handleFossilsStopClick(button) {
+        const press = fossilsStopPress;
+        fossilsStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(fossilsSession), stopped: false};
+        const session = press.session;
+        if (fossilsSession !== session || !getFossilsSession(session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearFossilsSession(session.token, true)};
+    }
+    // Internal menu authorization only; no visible menu or speech is enabled.
+    function openFossilsMenuSession(trigger) {
+        const entry = resolveFossilsEntry(trigger), context = fossilsContext;
+        if (!entry || !context || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration)) return null;
+        const token = Object.freeze({}), panel = entry.panel, item = entry.item;
+        const choices = panel.panelId === 2
+            ? [{label: "朗讀第 1 句", mode: "single", items: [panel.items[0]]},
+                {label: "朗讀第 2 句", mode: "single", items: [panel.items[1]]},
+                {label: "朗讀本格", mode: "panel", items: panel.items.slice()}]
+            : [{label: "朗讀此句", mode: "single", items: [item]},
+                {label: "朗讀本格", mode: "panel", items: panel.items.slice()}];
+        fossilsMenuSession = {token, context, trigger, record: entry.record, panel, item, region: entry.region,
+            generation: englishTTSState.imageTextSequenceGeneration,
+            choices: choices.map(choice => Object.freeze({label: choice.label, mode: choice.mode,
+                items: Object.freeze(choice.items.slice())}))};
+        return token;
+    }
+    function getFossilsMenuSession(token) {
+        const session = fossilsMenuSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveFossilsEntry(session.trigger);
+        if (fossilsMenuSession !== session || session.context !== fossilsContext || !entry ||
+            entry.record !== session.record || entry.panel !== session.panel || entry.item !== session.item ||
+            entry.region !== session.region || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation) {
+            if (fossilsMenuSession === session) fossilsMenuSession = null;
+            return null;
+        }
+        return session;
+    }
+    function getFossilsMenuChoices(token) {
+        const session = getFossilsMenuSession(token);
+        return session ? Object.freeze(session.choices.map(choice => Object.freeze({label: choice.label,
+            mode: choice.mode, items: Object.freeze(choice.items.slice())}))) : null;
+    }
+    function selectFossilsMenuChoice(token, index) {
+        const session = getFossilsMenuSession(token);
+        if (!session || !Number.isInteger(index) || index < 0 || index >= session.choices.length) return null;
+        const choice = session.choices[index], panel = session.panel;
+        if (choice.mode === "single" && (choice.items.length !== 1 ||
+            !(choice.items[0] === session.item || panel.panelId === 2 && panel.items.includes(choice.items[0]))) ||
+            choice.mode === "panel" && (choice.items.length !== panel.items.length ||
+                !panel.items.every((item, i) => item === choice.items[i])) ||
+            choice.mode !== "single" && choice.mode !== "panel") return null;
+        return Object.freeze({mode: choice.mode, items: Object.freeze(choice.items.slice())});
+    }
+    // Only a validated private menu selection may mint a one-use playback handoff.
+    function issueFossilsPlaybackHandoff(menuToken, index) {
+        const selected = selectFossilsMenuChoice(menuToken, index);
+        const menu = getFossilsMenuSession(menuToken);
+        if (!selected || !menu) return null;
+        const token = Object.freeze({});
+        fossilsPlaybackHandoffs.set(token, {menuToken, index, trigger: menu.trigger, record: menu.record,
+            context: menu.context, generation: menu.generation, mode: selected.mode, items: selected.items});
+        return token;
+    }
+    function consumeFossilsPlaybackHandoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = fossilsPlaybackHandoffs.get(token);
+        fossilsPlaybackHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.context !== fossilsContext ||
+            handoff.generation !== englishTTSState.imageTextSequenceGeneration || !Array.isArray(items) ||
+            items.length !== handoff.items.length || !handoff.items.every((item, i) => item === items[i])) return null;
+        const menu = getFossilsMenuSession(handoff.menuToken);
+        const selected = selectFossilsMenuChoice(handoff.menuToken, handoff.index);
+        if (!menu || !selected || menu.trigger !== trigger || menu.record !== handoff.record ||
+            selected.mode !== handoff.mode || selected.items.length !== handoff.items.length ||
+            !selected.items.every((item, i) => item === handoff.items[i]) ||
+            validateEnglishFossilsRecord(handoff.record, fossilsFile) !== handoff.record) return null;
+        return Object.freeze({record: handoff.record, mode: handoff.mode});
+    }
+    // The production controls remain disabled until playback and safety validation pass.
+    function showFossilsMenu(trigger, event) {
+        if (!trigger || trigger.disabled || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveFossilsEntry(trigger);
+        if (!entry || validateEnglishFossilsRecord(entry.record, fossilsFile) !== entry.record ||
+            typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), style = window.getComputedStyle(trigger);
+        const viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth);
+        const bottom = top + (viewport ? viewport.height : window.innerHeight);
+        if (trigger.hidden || style.display === "none" || style.visibility !== "visible" ||
+            style.pointerEvents === "none" || ![left, top, right, bottom].every(Number.isFinite) ||
+            r.left < left || r.top < top || r.left + r.width > right || r.top + r.height > bottom) return false;
+        const ix = Math.min(6, r.width / 4), iy = Math.min(6, r.height / 4);
+        if (![[r.left+r.width/2,r.top+r.height/2], [r.left+ix,r.top+iy],
+            [r.left+r.width-ix,r.top+iy], [r.left+ix,r.top+r.height-iy],
+            [r.left+r.width-ix,r.top+r.height-iy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        const token = openFossilsMenuSession(trigger), choices = token && getFossilsMenuChoices(token);
+        const menu = englishImageTTSOverlayState.menu;
+        if (!choices || !menu) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.classList.remove("is-tap-regions-dialogue");
+        menu.setAttribute("aria-label", "Fossils 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        choices.forEach((choice, index) => {
+            const label = "🔊 " + choice.label;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => {
+                const selected = selectFossilsMenuChoice(token, index);
+                const handoff = selected && issueFossilsPlaybackHandoff(token, index);
+                if (!selected || !handoff) return;
+                speakEnglishImageTTSImageTextSequence(trigger, selected.items, "Fossils 已朗讀完成。", null, handoff);
+            }));
+        });
+        menu.hidden = false;
+        menu.style.visibility = "hidden";
+        positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createFossilsOverlay(context, wrapper) {
+        const record = context && validateEnglishFossilsRecord(imageTTSData[fossilsFile], fossilsFile);
+        if (!context || context !== fossilsContext || !record || !wrapper || !wrapper.isConnected ||
+            !context.container.contains(wrapper) || !wrapper.contains(context.image) ||
+            !fossilsIdentityValid(context) || context.nodes.size !== 0) return false;
+        const layer = document.createElement("div"), created = [];
+        layer.className = "fossils-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        for (const panel of record.panels) for (const region of panel.tapRegions) {
+            const item = panel.items.find(candidate => candidate.itemId === region.unitId);
+            if (!item) return false;
+            const node = document.createElement("button"), b = region.bounds;
+            node.type = "button";
+            // Playback is not connected; prevent keyboard and pointer interaction.
+            node.disabled = true;
+            node.className = "image-tts-image-text-hit-area fossils-hit-area";
+            // Production stays disabled until the complete playback path is verified.
+            node.addEventListener("click", event => { showFossilsMenu(node, event); });
+            node.setAttribute("aria-label", "Fossils 第 " + panel.panelId + " 格：" + item.sourceText);
+            node.setAttribute("aria-haspopup", "true");
+            node.setAttribute("aria-expanded", "false");
+            node.setAttribute("aria-controls", "english-image-tts-menu");
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%", pointerEvents: "none"});
+            layer.appendChild(node);
+            created.push({node, panel, region});
+        }
+        wrapper.dataset.imageTtsAssetFile = fossilsFile;
+        wrapper.appendChild(layer);
+        for (const entry of created) {
+            if (!registerFossilsEntry(entry.node, entry.panel, entry.region)) {
+                for (const added of created) { context.nodes.delete(added.node); fossilsEntries.delete(added.node); }
+                layer.remove();
+                return false;
+            }
+        }
+        context.overlayCleanup = () => {
+            for (const entry of created) { context.nodes.delete(entry.node); fossilsEntries.delete(entry.node); }
+            layer.remove();
+        };
+        for (const entry of created) {
+            const enabled = appState.subjectMode === "english" && drawMode === "select" && Boolean(resolveFossilsEntry(entry.node));
+            entry.node.disabled = !enabled;
+            entry.node.style.pointerEvents = enabled ? "auto" : "none";
+        }
+        return true;
+    }
     let humanBodyBubbleContext = null;
     let humanBodyBubbleSession = null;
     let humanBodyBubbleStopPress = null;
@@ -34627,6 +35014,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireFossils();
+        for (const pending of fossilsPendingOrigins) pending.revoke();
+        fossilsRenderEpoch++;
         expireForces();
         expireDeserts();
         expireOases();
@@ -35184,6 +35574,15 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         const trustedHumanBodyBubbleSpec = humanBodyBubbleDiagram && diagrams.filter(entry => entry === humanBodyBubbleDiagram).length === 1 &&
             humanBodyBubbleSpecs.length === 1 && humanBodyBubbleSpecs[0].diagram === humanBodyBubbleDiagram ? humanBodyBubbleSpecs[0] : null;
 
+        const fossilsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === fossilsId || entry.file === fossilsFile)) : [];
+        const fossilsDiagram = fossilsMatches.length === 1 && fossilsMatches[0].id === fossilsId &&
+            fossilsMatches[0].file === fossilsFile && !Object.prototype.hasOwnProperty.call(fossilsMatches[0], "images")
+            ? fossilsMatches[0] : null;
+        const fossilsSpecs = specs.filter(spec => spec.imageData.file === fossilsFile);
+        const trustedFossilsSpec = fossilsDiagram && diagrams.filter(entry => entry === fossilsDiagram).length === 1 &&
+            fossilsSpecs.length === 1 && fossilsSpecs[0].diagram === fossilsDiagram ? fossilsSpecs[0] : null;
+
         const batteryMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === ENGLISH_BATTERY_IMAGE_ID || entry.file === ENGLISH_BATTERY_ASSET_FILE)) : [];
         const canonicalBattery = batteryMatches.length === 1 &&
@@ -35222,6 +35621,50 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             diagramContainer.style.margin = "20px 0";
             specs.forEach(spec => {
                 const image = document.createElement("img");
+                if (spec === trustedFossilsSpec) {
+                    image.setAttribute("data-english-image-library-id", fossilsId);
+                    image.setAttribute("data-english-image-library-file", fossilsFile);
+                    if (typeof MutationObserver === "function") {
+                        const originEpoch = fossilsRenderEpoch;
+                        let revoked = false;
+                        const pending = {revoke: () => {
+                            revoked = true;
+                            fossilsRendererOrigins.delete(image);
+                            observer.disconnect();
+                            fossilsPendingOrigins.delete(pending);
+                        }};
+                        const inspect = records => {
+                            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                                    n && typeof n.contains === "function" && n.contains(image)))) pending.revoke();
+                        };
+                        const observer = new MutationObserver(inspect);
+                        observer.observe(responseRoot, {childList: true, subtree: true});
+                        observer.observe(diagramContainer, {childList: true, subtree: true, attributes: true,
+                            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+                        fossilsRendererOrigins.set(image, {root: responseRoot, container: diagramContainer,
+                            diagram: fossilsDiagram, epoch: originEpoch});
+                        fossilsPendingOrigins.add(pending);
+                        image.addEventListener("load", () => {
+                            inspect(observer.takeRecords());
+                            observer.disconnect();
+                            fossilsPendingOrigins.delete(pending);
+                            if (revoked || originEpoch !== fossilsRenderEpoch) {
+                                fossilsRendererOrigins.delete(image);
+                                return;
+                            }
+                            // Wrap before source observation so the renderer's own move is not a revocation.
+                            const wrapper = wrapEnglishImageForTTS(image);
+                            if (!wrapper || !wrapper.contains(image) || !diagramContainer.contains(wrapper) ||
+                                !registerFossilsSource(responseRoot, diagramContainer, image, fossilsDiagram) ||
+                                !createFossilsOverlay(fossilsContext, wrapper)) {
+                                expireFossils();
+                                fossilsRendererOrigins.delete(image);
+                            }
+                        }, {once: true});
+                        image.addEventListener("error", pending.revoke, {once: true});
+                    }
+                }
                 image.setAttribute("src", spec.imageData.file);
                 image.setAttribute("alt", spec.imageData.alt);
                 image.style.maxWidth = "1200px";
@@ -35625,6 +36068,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureAutomobileStopPress, handleAutomobileStopClick,
         resolveHumanBodyBubbleEntry, beginHumanBodyBubbleSession, getHumanBodyBubbleSession, getHumanBodyBubbleStopContext, clearHumanBodyBubbleSession,
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
+        getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
+        consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
         resolveCavesEntry, beginCavesSession, getCavesSession, getCavesStopContext, clearCavesSession,
         captureCavesStopPress, handleCavesStopClick,
         beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
@@ -38146,6 +38591,8 @@ function enhanceEnglishImageTTSOverlays(responseRoot) {
     let added = 0;
     images.forEach(image => {
         const assetFile = image.getAttribute("src");
+        // Fossils owns its wrapper: moving the image here would revoke its pending trusted source.
+        if (assetFile === "images/english/fossils-and-dinosaurs-basics.png") return;
         if (assetFile === ENGLISH_EVOLUTION_ASSET_FILE && !isEnglishEvolutionTrustedSearchImage(image)) return;
         if (assetFile === ENGLISH_TELEGRAPH_ASSET_FILE &&
             !isEnglishTelegraphFormalSearchImage(image)) return;
@@ -40060,6 +40507,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (isEnglishFossilsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishDesertsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishOasesItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishValleysItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -40272,7 +40720,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -40286,7 +40734,11 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
-    const record = getEnglishImageTTSRecord(assetFile, trigger);
+    const fossilsAuthorization = fossilsHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
+    if (fossilsHandoff !== null && (!fossilsAuthorization ||
+        assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
+    const record = fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -40415,6 +40867,9 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextPanel &&
         trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
     if (isAutomobile && (!automobileUnit || selectedSpeechUnitText !== null)) return false;
+    const isFossilsHandoff = Boolean(fossilsAuthorization);
+    if (isFossilsHandoff && (record !== fossilsAuthorization.record ||
+        itemList.some(item => !isEnglishFossilsItemText(record, item)))) return false;
     const isHumanBodyBubble = isEnglishHumanBodyBubbleRecord(record);
     const humanBodyBubbleUnit = isHumanBodyBubble && itemList.length === 1 &&
         trigger._englishImageTTSImageTextItem === itemList[0] &&
@@ -41119,7 +41574,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -41256,7 +41711,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -41454,6 +41909,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const fossilsToken = isFossilsHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginFossilsSession(trigger, itemList, fossilsAuthorization.mode) : null;
+    if (isFossilsHandoff && !fossilsToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Fossils 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -41484,7 +41947,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isTelescope || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getTelescopeSession(telescopeToken))) &&
         (!isRadio || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRadioSession(radioToken))) &&
         (!isAutomobile || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAutomobileSession(automobileToken))) &&
-        (!isHumanBodyBubble || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHumanBodyBubbleSession(humanBodyBubbleToken)));
+        (!isHumanBodyBubble || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHumanBodyBubbleSession(humanBodyBubbleToken))) &&
+        (!isFossilsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsSession(fossilsToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -41534,6 +41998,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isFossilsHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Fossils：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isDeserts && !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Deserts & Sand Dunes：找不到安全的 Stop 位置，未開始朗讀。");
@@ -45526,6 +45997,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRadioStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
@@ -45551,6 +46023,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRadioStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
             }
         });
@@ -45654,6 +46127,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const fossils = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleFossilsStopClick(floatingStopButton);
+            if (fossils.handled) {
+                if (fossils.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const humanBodyBubble = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleHumanBodyBubbleStopClick(floatingStopButton);

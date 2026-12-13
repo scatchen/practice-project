@@ -1,4 +1,30 @@
 const imageTTSData = {
+    "images/english/fossils-and-dinosaurs-basics.png": (() => {
+        const panels = [
+            [["Fossils are the remains or traces of ancient life that are preserved in rock."], [[345,225,570,355]]],
+            [["Dinosaurs lived on Earth millions of years ago.", "We learn about them from fossils."], [[1000,225,1285,345]]],
+            [["The organism dies and is buried by sediment.", "Over time, the soft parts decay and minerals fill the bones.", "The fossil is formed in rock."], [[450,745,635,845], [450,880,635,980], [450,1020,635,1120]]],
+            [["Fossils help us understand the history of life on Earth, including how dinosaurs lived, what they ate, and how they became extinct."], [[950,740,1165,865]]]
+        ];
+        const firstIds = [1, 2, 4, 7];
+        return {
+            imageId: "fossils-and-dinosaurs-basics",
+            assetFile: "images/english/fossils-and-dinosaurs-basics.png",
+            contentType: "image-text", layout: "custom-fossils-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1312, height: 1199},
+            panels: panels.map(([texts, regions], i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: texts.map((text, j) => ({itemId: "u" + (firstIds[i] + j),
+                    readingOrder: j + 1, type: "sentence", sourceText: text, ttsText: text})),
+                tapRegions: regions.map(([x1, y1, x2, y2], j) => ({
+                    regionId: "p" + (i + 1) + "-" + (j + 1), unitId: "u" + (firstIds[i] + j),
+                    bounds: {xPct: x1 / 1312 * 100, yPct: y1 / 1199 * 100,
+                        widthPct: (x2 - x1) / 1312 * 100, heightPct: (y2 - y1) / 1199 * 100}}))
+            }))
+        };
+    })(),
     "images/english/caves-and-cave-systems-basics.png": (() => {
         const rows = [
             ["A cave has an entrance that leads underground.", 460, 130, 730, 240],
