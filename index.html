@@ -5676,6 +5676,36 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3StopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: session.region.bounds, avoidBounds: [{xPct:0,yPct:0,widthPct:100,heightPct:100}], avoidRects: []
+        }, {preferBelow:true, scanForClearPosition:true, strictAvoidance:true,
+            fixedStopSize:true, fixedStopWidth:52, fixedStopHeight:52,
+            fixedStopAriaLabel:"停止 Volcanic Craters & Calderas 英文朗讀",
+            stopControlClass:"is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect();
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],
+            [rect.right-12,rect.top+12],[rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (typeof document.elementFromPoint !== "function" || !points.every(([x,y]) => {
+            const hit = document.elementFromPoint(x,y);
+            return hit === button || (hit && button.contains(hit));
+        })) {
+            button.hidden = true;
+            button.style.visibility = "hidden";
+            return false;
+        }
+        return true;
+    }
     const fossilsSession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsStopContext(trigger);
     if (fossilsSession) {
         if (!button || !wrapper || fossilsSession.record !== record || !wrapper.contains(trigger) ||
@@ -7180,6 +7210,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAutomobileSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearHumanBodyBubbleSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCavesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
@@ -12336,6 +12367,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return true;
     if (isEnglishFossilsItemText(record, item)) return true;
     if (isEnglishDesertsItemText(record, item)) return true;
     if (isEnglishOasesItemText(record, item)) return true;
@@ -21280,8 +21312,68 @@ function isEnglishFossilsItemText(record, item) {
         record.panels.some(panel => panel.items.includes(item)));
 }
 
+function validateEnglishVolcanicCratersRecord(record, assetFile) {
+    const file = "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png";
+    const rows = [
+        [["A volcanic crater is a bowl-shaped depression often found at the top of a volcano.", "crater"], [[40,145,710,320]]],
+        [["A crater can form when a volcanic eruption ejects ash, gas, and rock.", "Eruption", "Material is ejected", "Crater is formed"], [[780,140,1500,329]]],
+        [["A caldera is a large depression that forms when the ground above a magma chamber collapses as magma is removed.", "caldera"], [[40,595,710,760]]],
+        [["Usually smaller.", "Often surrounds a volcanic vent.", "Can form by an eruption or collapse.", "Usually much larger.", "Can extend across a large volcanic area.", "Forms when the ground collapses after magma is removed."], [[782,645,1100,845], [1145,645,1500,845]]]
+    ];
+    const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+        Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+    if (assetFile !== file || typeof imageTTSData === "undefined" || !imageTTSData ||
+        record !== imageTTSData[file] || !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "transcriptReviewMethod", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+        record.imageId !== "volcanic-craters-calderas-basics" || record.assetFile !== file ||
+        record.contentType !== "image-text" || record.layout !== "custom-volcanic-craters-2x2" ||
+        record.transcriptStatus !== "verified" || record.transcriptReviewMethod !== "manual-visual-no-OCR" ||
+        record.coordinateStatus !== "estimated" || record.overlayRuntimeStatus !== "not-tested" ||
+        !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1536 ||
+        record.sourceImageDimensions.height !== 1024 || !Array.isArray(record.panels) || record.panels.length !== 4) return null;
+    const identities = Object.keys(imageTTSData).filter(k => k === file || imageTTSData[k] &&
+        (imageTTSData[k].imageId === record.imageId || imageTTSData[k].assetFile === file));
+    if (identities.length !== 1 || identities[0] !== file) return null;
+    const firstIds = [1, 3, 7, 9];
+    for (let i = 0; i < rows.length; i++) {
+        const [texts, rects] = rows[i], panel = record.panels[i];
+        if (!keys(panel, ["panelId", "readingOrder", "items", "tapRegions"]) || panel.panelId !== i + 1 ||
+            panel.readingOrder !== i + 1 || !Array.isArray(panel.items) || panel.items.length !== texts.length ||
+            !Array.isArray(panel.tapRegions) || panel.tapRegions.length !== rects.length) return null;
+        for (let j = 0; j < texts.length; j++) {
+            const item = panel.items[j];
+            if (!keys(item, ["itemId", "readingOrder", "type", "sourceText", "ttsText"]) ||
+                item.itemId !== "u" + (firstIds[i] + j) || item.readingOrder !== j + 1 || item.type !== "sentence" ||
+                item.sourceText !== texts[j] || item.ttsText !== texts[j]) return null;
+        }
+        for (let j = 0; j < rects.length; j++) {
+            const region = panel.tapRegions[j], [x1,y1,x2,y2] = rects[j];
+            if (!keys(region, ["regionId", "unitId", "bounds"]) || region.regionId !== "p" + (i+1) + "-" + (j+1) ||
+                region.unitId !== "u" + (firstIds[i] + (i === 3 ? 3*j : 0)) ||
+                !keys(region.bounds, ["xPct", "yPct", "widthPct", "heightPct"])) return null;
+            const expected = [x1/1536*100, y1/1024*100, (x2-x1)/1536*100, (y2-y1)/1024*100];
+            if (!["xPct", "yPct", "widthPct", "heightPct"].every((k,n) => Number.isFinite(region.bounds[k]) && region.bounds[k] === expected[n])) return null;
+        }
+    }
+    return record;
+}
+
+function isEnglishVolcanicCratersSelection(record, panel, region, items, mode) {
+    const file = "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png";
+    if (validateEnglishVolcanicCratersRecord(record, file) !== record || !record.panels.includes(panel) ||
+        !panel.tapRegions.includes(region) || !Array.isArray(items)) return false;
+    const allowed = panel.panelId === 4
+        ? panel.items.slice(panel.tapRegions.indexOf(region) * 3, panel.tapRegions.indexOf(region) * 3 + 3)
+        : panel.items;
+    if (mode === "single") return items.length === 1 && allowed.includes(items[0]);
+    return mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+}
+
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
+    // V3 data is not playable until its trusted renderer and session are connected.
+    if (assetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png" || earlyRecord &&
+        (earlyRecord.imageId === "volcanic-craters-calderas-basics" ||
+         earlyRecord.assetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png")) return null;
     // Fail closed until the Fossils trusted-source and playback integration is implemented.
     if (assetFile === "images/english/fossils-and-dinosaurs-basics.png" || earlyRecord &&
         (earlyRecord.imageId === "fossils-and-dinosaurs-basics" ||
@@ -33894,6 +33986,257 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Volcanic V3: private renderer ownership; overlays remain disabled until playback is connected.
+    const volcanicV3File = "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png";
+    const volcanicV3Id = "volcanic-craters-calderas-basics";
+    let volcanicV3Context = null, volcanicV3Epoch = 0, volcanicV3Session = null, volcanicV3StopPress = null;
+    let volcanicV3MenuIdentity = null;
+    const volcanicV3Origins = new WeakMap(), volcanicV3Entries = new WeakMap();
+    const volcanicV3Handoffs = new WeakMap();
+    const volcanicV3Pending = new Set();
+    function expireVolcanicV3() {
+        const context = volcanicV3Context;
+        if (!context) return;
+        volcanicV3Context = null;
+        if (volcanicV3Session && volcanicV3Session.context === context) clearVolcanicV3Session(volcanicV3Session.token, true);
+        volcanicV3Origins.delete(context.image);
+        const active = typeof englishImageTTSOverlayState !== "undefined" && englishImageTTSOverlayState
+            ? englishImageTTSOverlayState.activeTrigger : null;
+        if (active && context.nodes.has(active) && typeof closeEnglishImageTTSMenu === "function") closeEnglishImageTTSMenu();
+        if (context.cleanup) context.cleanup();
+        context.observer.disconnect();
+    }
+    function volcanicV3IdentityValid(context) {
+        const {root, container, image, diagram} = context;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(x => x &&
+            (x.id === volcanicV3Id || x.file === volcanicV3File)) : [];
+        return root.isConnected && root === document.getElementById("ai-response") && container.isConnected &&
+            root.contains(container) && image.isConnected && container.contains(image) &&
+            image.getAttribute("src") === volcanicV3File && image.getAttribute("data-english-image-library-id") === volcanicV3Id &&
+            image.getAttribute("data-english-image-library-file") === volcanicV3File && image.complete === true &&
+            image.naturalWidth === 1536 && image.naturalHeight === 1024 && matches.length === 1 &&
+            matches[0] === diagram && diagram.id === volcanicV3Id && diagram.file === volcanicV3File &&
+            !Object.prototype.hasOwnProperty.call(diagram, "images");
+    }
+    function processVolcanicV3Mutations(context, records) {
+        if (volcanicV3Context !== context) return;
+        if (Array.from(records || []).some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image))) || !volcanicV3IdentityValid(context)) expireVolcanicV3();
+    }
+    function registerVolcanicV3Source(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function") return false;
+        const context = {root, container, image, diagram, observer: null, nodes: new Set()};
+        const origin = image && volcanicV3Origins.get(image);
+        if (!origin || origin.epoch !== volcanicV3Epoch || origin.root !== root || origin.container !== container ||
+            origin.diagram !== diagram || !root || !container || !image || !diagram || !volcanicV3IdentityValid(context) ||
+            !validateEnglishVolcanicCratersRecord(imageTTSData[volcanicV3File], volcanicV3File)) return false;
+        expireVolcanicV3();
+        context.observer = new MutationObserver(records => processVolcanicV3Mutations(context, records));
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true,
+            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+        volcanicV3Context = context;
+        return true;
+    }
+    function resolveVolcanicV3HandoffEntry(trigger) {
+        const context = volcanicV3Context, entry = trigger && volcanicV3Entries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        processVolcanicV3Mutations(context, context.observer.takeRecords());
+        if (context !== volcanicV3Context || !volcanicV3IdentityValid(context)) return null;
+        const record = validateEnglishVolcanicCratersRecord(imageTTSData[volcanicV3File], volcanicV3File);
+        const wrapper = trigger.closest && trigger.closest(".image-tts-overlay-wrapper");
+        if (!record || record !== entry.record || !context.nodes.has(trigger) || !trigger.isConnected ||
+            !context.container.contains(trigger) || !wrapper || !wrapper.isConnected ||
+            !wrapper.contains(context.image) || !wrapper.contains(trigger) ||
+            !record.panels.includes(entry.panel) || !entry.panel.tapRegions.includes(entry.region) ||
+            !entry.panel.items.includes(entry.item) || entry.region.unitId !== entry.item.itemId) return null;
+        return {context, entry, wrapper};
+    }
+    function issueVolcanicV3PlaybackHandoff(trigger, items, mode) {
+        const resolved = resolveVolcanicV3HandoffEntry(trigger);
+        if (!resolved || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isEnglishVolcanicCratersSelection(resolved.entry.record, resolved.entry.panel,
+                resolved.entry.region, items, mode)) return null;
+        const token = Object.freeze({});
+        volcanicV3Handoffs.set(token, {trigger, context: resolved.context, entry: resolved.entry,
+            wrapper: resolved.wrapper, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function beginVolcanicV3Session(trigger, items, mode) {
+        const resolved = resolveVolcanicV3HandoffEntry(trigger);
+        if (!resolved || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isEnglishVolcanicCratersSelection(resolved.entry.record, resolved.entry.panel, resolved.entry.region, items, mode)) return null;
+        const token = Object.freeze({});
+        volcanicV3Session = {token, context: resolved.context, entry: resolved.entry, trigger,
+            items: Object.freeze(items.slice()), mode, generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getVolcanicV3Session(token) {
+        const session = volcanicV3Session;
+        if (!session || session.token !== token) return null;
+        const resolved = resolveVolcanicV3HandoffEntry(session.trigger);
+        if (volcanicV3Session !== session || !resolved || resolved.context !== session.context ||
+            resolved.entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger || session.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !isEnglishVolcanicCratersSelection(session.entry.record, session.entry.panel, session.entry.region, session.items, session.mode)) {
+            if (volcanicV3Session === session) clearVolcanicV3Session(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, record: session.entry.record,
+            panel: session.entry.panel, region: session.entry.region, item: session.entry.item,
+            items: session.items, mode: session.mode, generation: session.generation});
+    }
+    function getVolcanicV3StopContext(trigger) {
+        const session = volcanicV3Session;
+        return session && session.trigger === trigger ? getVolcanicV3Session(session.token) : null;
+    }
+    function captureVolcanicV3StopPress(button) {
+        const session = volcanicV3Session;
+        volcanicV3StopPress = session && getVolcanicV3Session(session.token) ? {button, session} : null;
+    }
+    function handleVolcanicV3StopClick(button) {
+        const press = volcanicV3StopPress;
+        volcanicV3StopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(volcanicV3Session), stopped: false};
+        const session = press.session;
+        if (volcanicV3Session !== session || !getVolcanicV3Session(session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearVolcanicV3Session(session.token, true)};
+    }
+    function clearVolcanicV3Session(token, cancelActive = false) {
+        const session = volcanicV3Session;
+        if (!session || session.token !== token) return false;
+        volcanicV3Session = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation &&
+            typeof cancelEnglishImageTTSImageTextSequence === "function") cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearVolcanicV3SessionForTrigger(trigger) {
+        const session = volcanicV3Session;
+        return Boolean(session && trigger === session.trigger && clearVolcanicV3Session(session.token));
+    }
+    function consumeVolcanicV3PlaybackHandoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = volcanicV3Handoffs.get(token);
+        volcanicV3Handoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.context !== volcanicV3Context ||
+            handoff.generation !== englishTTSState.imageTextSequenceGeneration || !Array.isArray(items) ||
+            items.length !== handoff.items.length || !handoff.items.every((item,i) => item === items[i])) return null;
+        const resolved = resolveVolcanicV3HandoffEntry(trigger);
+        if (!resolved || resolved.context !== handoff.context || resolved.entry !== handoff.entry ||
+            resolved.wrapper !== handoff.wrapper || !isEnglishVolcanicCratersSelection(handoff.entry.record,
+                handoff.entry.panel, handoff.entry.region, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.record, panel: handoff.entry.panel, region: handoff.entry.region, mode: handoff.mode});
+    }
+    // Internal handoff path; the shared player deliberately stops before speech until Stop/session exist.
+    function requestVolcanicV3Playback(trigger, items, mode) {
+        const token = issueVolcanicV3PlaybackHandoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, token) : false;
+    }
+    function showVolcanicV3Menu(trigger, event) {
+        if (!trigger || trigger.disabled || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const resolved = resolveVolcanicV3HandoffEntry(trigger);
+        if (!resolved || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = resolved.context.image.getBoundingClientRect();
+        const b = resolved.entry.region.bounds, style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth);
+        const bottom = top + (viewport ? viewport.height : window.innerHeight);
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 || trigger.hidden ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.left+r.width > right || r.top+r.height > bottom ||
+            Math.abs(r.left-(image.left+image.width*b.xPct/100)) > 1 ||
+            Math.abs(r.top-(image.top+image.height*b.yPct/100)) > 1 ||
+            Math.abs(r.width-image.width*b.widthPct/100) > 1 ||
+            Math.abs(r.height-image.height*b.heightPct/100) > 1) return false;
+        const ix = Math.min(6,r.width/4), iy = Math.min(6,r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+ix,r.top+iy],
+            [r.left+r.width-ix,r.top+iy],[r.left+ix,r.top+r.height-iy],
+            [r.left+r.width-ix,r.top+r.height-iy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        const entry = resolved.entry, panel = entry.panel;
+        const allowed = panel.panelId === 4 ? panel.items.slice(panel.tapRegions.indexOf(entry.region)*3,
+            panel.tapRegions.indexOf(entry.region)*3+3) : panel.items.slice();
+        if (!isEnglishVolcanicCratersSelection(entry.record, panel, entry.region, allowed, "group")) return false;
+        const menu = englishImageTTSOverlayState.menu;
+        if (!menu) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.classList.remove("is-tap-regions-dialogue");
+        menu.setAttribute("aria-label", "Volcanic Craters 朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const menuIdentity = Object.freeze({});
+        volcanicV3MenuIdentity = menuIdentity;
+        const run = (items, mode) => {
+            const current = resolveVolcanicV3HandoffEntry(trigger);
+            if (!current || current.entry !== entry || drawMode !== "select" || appState.subjectMode !== "english" ||
+                volcanicV3MenuIdentity !== menuIdentity || englishImageTTSOverlayState.menu !== menu ||
+                menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                !isEnglishVolcanicCratersSelection(entry.record, panel, entry.region, items, mode)) return;
+            requestVolcanicV3Playback(trigger, items, mode);
+        };
+        allowed.forEach((item, i) => {
+            const label = "🔊 朗讀第 " + (i+1) + " 項";
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        const label = panel.panelId === 4 ? (panel.tapRegions.indexOf(entry.region) === 0 ? "🔊 依序朗讀左欄" : "🔊 依序朗讀右欄") : "🔊 朗讀本格";
+        menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run(allowed, "group")));
+        menu.hidden = false; menu.style.visibility = "hidden";
+        positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createVolcanicV3Overlay(context, wrapper) {
+        const record = context && validateEnglishVolcanicCratersRecord(imageTTSData[volcanicV3File], volcanicV3File);
+        if (!context || context !== volcanicV3Context || !record || !wrapper || !wrapper.isConnected ||
+            !context.container.contains(wrapper) || !wrapper.contains(context.image) ||
+            !volcanicV3IdentityValid(context) || context.nodes.size) return false;
+        const layer = document.createElement("div"), created = [];
+        layer.className = "volcanic-v3-geometry-scaffold";
+        Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+        for (const panel of record.panels) for (const region of panel.tapRegions) {
+            const item = panel.items.find(candidate => candidate.itemId === region.unitId);
+            if (!item) return false;
+            const node = document.createElement("button"), b = region.bounds;
+            node.type = "button"; node.disabled = true;
+            node.className = "image-tts-image-text-hit-area volcanic-v3-hit-area";
+            node._englishImageTTSImageTextRecord = record;
+            node._englishImageTTSImageTextPanel = panel;
+            node._englishImageTTSImageTextItem = item;
+            node._englishImageTTSImageTextRegion = region;
+            node.addEventListener("click", event => { showVolcanicV3Menu(node, event); });
+            node.setAttribute("aria-label", "Volcanic Craters 第 " + panel.panelId + " 格");
+            Object.assign(node.style, {position: "absolute", left: b.xPct + "%", top: b.yPct + "%",
+                width: b.widthPct + "%", height: b.heightPct + "%", pointerEvents: "none"});
+            layer.appendChild(node);
+            created.push({node, panel, region, item});
+        }
+        wrapper.dataset.imageTtsAssetFile = volcanicV3File;
+        wrapper.appendChild(layer);
+        for (const entry of created) {
+            if (!entry.node.isConnected || !context.container.contains(entry.node) || !record.panels.includes(entry.panel) ||
+                !entry.panel.tapRegions.includes(entry.region) || context.nodes.has(entry.node)) {
+                for (const added of created) { context.nodes.delete(added.node); volcanicV3Entries.delete(added.node); }
+                layer.remove(); return false;
+            }
+            context.nodes.add(entry.node);
+            volcanicV3Entries.set(entry.node, {context, record, panel: entry.panel, region: entry.region, item: entry.item});
+        }
+        context.cleanup = () => {
+            for (const entry of created) { context.nodes.delete(entry.node); volcanicV3Entries.delete(entry.node); }
+            layer.remove();
+        };
+        for (const entry of created) {
+            const enabled = appState.subjectMode === "english" && drawMode === "select" &&
+                Boolean(resolveVolcanicV3HandoffEntry(entry.node));
+            entry.node.disabled = !enabled;
+            entry.node.style.pointerEvents = enabled ? "auto" : "none";
+        }
+        return created.length === 5;
+    }
     // Fossils phase 2: private source/session primitives only. No renderer or playback is connected.
     const fossilsFile = "images/english/fossils-and-dinosaurs-basics.png";
     const fossilsId = "fossils-and-dinosaurs-basics";
@@ -35014,6 +35357,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireVolcanicV3();
+        for (const pending of volcanicV3Pending) pending.revoke();
+        volcanicV3Epoch++;
         expireFossils();
         for (const pending of fossilsPendingOrigins) pending.revoke();
         fossilsRenderEpoch++;
@@ -35574,6 +35920,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         const trustedHumanBodyBubbleSpec = humanBodyBubbleDiagram && diagrams.filter(entry => entry === humanBodyBubbleDiagram).length === 1 &&
             humanBodyBubbleSpecs.length === 1 && humanBodyBubbleSpecs[0].diagram === humanBodyBubbleDiagram ? humanBodyBubbleSpecs[0] : null;
 
+        const volcanicV3Matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === volcanicV3Id || entry.file === volcanicV3File)) : [];
+        const volcanicV3Diagram = volcanicV3Matches.length === 1 && volcanicV3Matches[0].id === volcanicV3Id &&
+            volcanicV3Matches[0].file === volcanicV3File && !Object.prototype.hasOwnProperty.call(volcanicV3Matches[0], "images")
+            ? volcanicV3Matches[0] : null;
+        const volcanicV3Specs = specs.filter(spec => spec.imageData.file === volcanicV3File);
+        const trustedVolcanicV3Spec = volcanicV3Diagram && diagrams.filter(entry => entry === volcanicV3Diagram).length === 1 &&
+            volcanicV3Specs.length === 1 && volcanicV3Specs[0].diagram === volcanicV3Diagram ? volcanicV3Specs[0] : null;
         const fossilsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === fossilsId || entry.file === fossilsFile)) : [];
         const fossilsDiagram = fossilsMatches.length === 1 && fossilsMatches[0].id === fossilsId &&
@@ -35621,6 +35975,39 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             diagramContainer.style.margin = "20px 0";
             specs.forEach(spec => {
                 const image = document.createElement("img");
+                if (spec === trustedVolcanicV3Spec) {
+                    image.setAttribute("data-english-image-library-id", volcanicV3Id);
+                    image.setAttribute("data-english-image-library-file", volcanicV3File);
+                    if (typeof MutationObserver === "function") {
+                        const epoch = volcanicV3Epoch;
+                        let revoked = false;
+                        const pending = {revoke: () => {
+                            revoked = true; volcanicV3Origins.delete(image); observer.disconnect(); volcanicV3Pending.delete(pending);
+                        }};
+                        const inspect = records => {
+                            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                                    n && typeof n.contains === "function" && n.contains(image)))) pending.revoke();
+                        };
+                        const observer = new MutationObserver(inspect);
+                        observer.observe(responseRoot, {childList: true, subtree: true});
+                        observer.observe(diagramContainer, {childList: true, subtree: true, attributes: true,
+                            attributeFilter: ["src", "data-english-image-library-id", "data-english-image-library-file"]});
+                        volcanicV3Origins.set(image, {root: responseRoot, container: diagramContainer, diagram: volcanicV3Diagram, epoch});
+                        volcanicV3Pending.add(pending);
+                        image.addEventListener("load", () => {
+                            inspect(observer.takeRecords()); observer.disconnect(); volcanicV3Pending.delete(pending);
+                            if (revoked || epoch !== volcanicV3Epoch) { volcanicV3Origins.delete(image); return; }
+                            const wrapper = wrapEnglishImageForTTS(image);
+                            if (!wrapper || !wrapper.contains(image) || !diagramContainer.contains(wrapper) ||
+                                !registerVolcanicV3Source(responseRoot, diagramContainer, image, volcanicV3Diagram) ||
+                                !createVolcanicV3Overlay(volcanicV3Context, wrapper)) {
+                                expireVolcanicV3(); volcanicV3Origins.delete(image);
+                            }
+                        }, {once: true});
+                        image.addEventListener("error", pending.revoke, {once: true});
+                    }
+                }
                 if (spec === trustedFossilsSpec) {
                     image.setAttribute("data-english-image-library-id", fossilsId);
                     image.setAttribute("data-english-image-library-file", fossilsFile);
@@ -36070,6 +36457,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
         getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
         consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
+        consumeVolcanicV3PlaybackHandoff, beginVolcanicV3Session, getVolcanicV3Session, getVolcanicV3StopContext,
+        captureVolcanicV3StopPress, handleVolcanicV3StopClick,
+        clearVolcanicV3Session, clearVolcanicV3SessionForTrigger,
         resolveCavesEntry, beginCavesSession, getCavesSession, getCavesStopContext, clearCavesSession,
         captureCavesStopPress, handleCavesStopClick,
         beginForcesSession, getForcesSession, clearForcesSession, getForcesStopContext, hasActiveForcesStopOwner,
@@ -38591,6 +38981,8 @@ function enhanceEnglishImageTTSOverlays(responseRoot) {
     let added = 0;
     images.forEach(image => {
         const assetFile = image.getAttribute("src");
+        // The V3 renderer owns wrapping and pending-source observation.
+        if (assetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") return;
         // Fossils owns its wrapper: moving the image here would revoke its pending trusted source.
         if (assetFile === "images/english/fossils-and-dinosaurs-basics.png") return;
         if (assetFile === ENGLISH_EVOLUTION_ASSET_FILE && !isEnglishEvolutionTrustedSearchImage(image)) return;
@@ -40507,6 +40899,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishFossilsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishDesertsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishOasesItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -40720,7 +41113,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -40734,11 +41127,15 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const volcanicAuthorization = volcanicV3Handoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVolcanicV3PlaybackHandoff(volcanicV3Handoff, trigger, items) : null;
+    if (volcanicV3Handoff !== null && (!volcanicAuthorization || fossilsHandoff !== null || selectedSpeechUnitText !== null ||
+        assetFile !== "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png")) return false;
     const fossilsAuthorization = fossilsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -40868,6 +41265,9 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextPanel.items[0] === itemList[0];
     if (isAutomobile && (!automobileUnit || selectedSpeechUnitText !== null)) return false;
     const isFossilsHandoff = Boolean(fossilsAuthorization);
+    const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
+    if (isVolcanicV3Handoff && (validateEnglishVolcanicCratersRecord(record, assetFile) !== record ||
+        !isEnglishVolcanicCratersSelection(record, volcanicAuthorization.panel, volcanicAuthorization.region, itemList, volcanicAuthorization.mode))) return false;
     if (isFossilsHandoff && (record !== fossilsAuthorization.record ||
         itemList.some(item => !isEnglishFossilsItemText(record, item)))) return false;
     const isHumanBodyBubble = isEnglishHumanBodyBubbleRecord(record);
@@ -41574,7 +41974,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -41711,7 +42111,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
@@ -41917,6 +42317,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const volcanicV3Token = isVolcanicV3Handoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginVolcanicV3Session(trigger, itemList, volcanicAuthorization.mode) : null;
+    if (isVolcanicV3Handoff && !volcanicV3Token) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Volcanic Craters & Calderas 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -41948,7 +42356,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isRadio || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRadioSession(radioToken))) &&
         (!isAutomobile || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAutomobileSession(automobileToken))) &&
         (!isHumanBodyBubble || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHumanBodyBubbleSession(humanBodyBubbleToken))) &&
-        (!isFossilsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsSession(fossilsToken)));
+        (!isFossilsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsSession(fossilsToken))) &&
+        (!isVolcanicV3Handoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3Session(volcanicV3Token)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -41998,6 +42407,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isVolcanicV3Handoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Volcanic Craters & Calderas：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isFossilsHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
@@ -45998,6 +46414,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
@@ -46024,6 +46441,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAutomobileStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
             }
         });
@@ -46127,6 +46545,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const volcanicV3 = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVolcanicV3StopClick(floatingStopButton);
+            if (volcanicV3.handled) {
+                if (volcanicV3.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const fossils = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleFossilsStopClick(floatingStopButton);

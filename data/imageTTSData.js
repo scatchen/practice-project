@@ -1,4 +1,32 @@
 const imageTTSData = {
+    "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png": (() => {
+        const panels = [
+            ["A volcanic crater is a bowl-shaped depression often found at the top of a volcano.", "crater"],
+            ["A crater can form when a volcanic eruption ejects ash, gas, and rock.", "Eruption", "Material is ejected", "Crater is formed"],
+            ["A caldera is a large depression that forms when the ground above a magma chamber collapses as magma is removed.", "caldera"],
+            ["Usually smaller.", "Often surrounds a volcanic vent.", "Can form by an eruption or collapse.", "Usually much larger.", "Can extend across a large volcanic area.", "Forms when the ground collapses after magma is removed."]
+        ];
+        const regions = [[[40,145,710,320]], [[780,140,1500,329]], [[40,595,710,760]], [[782,645,1100,845], [1145,645,1500,845]]];
+        const firstIds = [1, 3, 7, 9];
+        return {
+            imageId: "volcanic-craters-calderas-basics",
+            assetFile: "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png",
+            contentType: "image-text", layout: "custom-volcanic-craters-2x2",
+            transcriptStatus: "verified", transcriptReviewMethod: "manual-visual-no-OCR",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: panels.map((texts, i) => ({
+                panelId: i + 1, readingOrder: i + 1,
+                items: texts.map((text, j) => ({itemId: "u" + (firstIds[i] + j),
+                    readingOrder: j + 1, type: "sentence", sourceText: text, ttsText: text})),
+                tapRegions: regions[i].map(([x1,y1,x2,y2], j) => ({
+                    regionId: "p" + (i + 1) + "-" + (j + 1),
+                    unitId: "u" + (firstIds[i] + (i === 3 ? 3 * j : 0)),
+                    bounds: {xPct: x1 / 1536 * 100, yPct: y1 / 1024 * 100,
+                        widthPct: (x2-x1) / 1536 * 100, heightPct: (y2-y1) / 1024 * 100}}))
+            }))
+        };
+    })(),
     "images/english/fossils-and-dinosaurs-basics.png": (() => {
         const panels = [
             [["Fossils are the remains or traces of ancient life that are preserved in rock."], [[345,225,570,355]]],

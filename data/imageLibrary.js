@@ -4628,7 +4628,7 @@ const diagramMap = [
         "破火山口是如何形成的",
         "火山塌陷如何形成破火山口"
     ],
-    file: "images/english/volcanic-craters-calderas-basics.png",
+    file: "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png",
     alt: "Volcanic Craters & Calderas 火山口與破火山口英文教學圖，透過火山口、火山口形成、破火山口，以及火山口與破火山口比較四個情境，介紹 crater、caldera、crater formation 與 caldera formation 等國中英文地形詞彙與概念",
     category: "english",
     grade: 8,
