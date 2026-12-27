@@ -5676,6 +5676,37 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/newtons-laws-of-motion-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Newton 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps(image) || controls.some(overlaps) ||
+            typeof document.elementFromPoint !== "function" || !points.every(([x,y]) => {
+                const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit);
+            })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3StopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record ||
@@ -7211,6 +7242,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearHumanBodyBubbleSession(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCavesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
@@ -12367,6 +12399,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) return true;
     if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return true;
     if (isEnglishFossilsItemText(record, item)) return true;
     if (isEnglishDesertsItemText(record, item)) return true;
@@ -21370,6 +21403,10 @@ function isEnglishVolcanicCratersSelection(record, panel, region, items, mode) {
 
 function getEnglishImageTTSRecord(assetFile, trustedTrigger = null) {
     const earlyRecord = typeof imageTTSData !== "undefined" && imageTTSData ? imageTTSData[assetFile] : null;
+    // Newton's external controls need their own trusted source and session before playback.
+    if (assetFile === "images/english/newtons-laws-of-motion-basics.png" || earlyRecord &&
+        (earlyRecord.imageId === "newtons-laws-of-motion-basics" ||
+         earlyRecord.assetFile === "images/english/newtons-laws-of-motion-basics.png")) return null;
     // V3 data is not playable until its trusted renderer and session are connected.
     if (assetFile === "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png" || earlyRecord &&
         (earlyRecord.imageId === "volcanic-craters-calderas-basics" ||
@@ -33986,6 +34023,280 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Newton: renderer-owned source. Playback stays fail-closed until external controls and sessions are connected.
+    const newtonFile = "images/english/newtons-laws-of-motion-basics.png";
+    const newtonId = "newtons-laws-of-motion-basics";
+    function validateNewtonDraft(record) {
+        const expected = [
+            ["An object keeps its motion unless a force changes it.", "The skateboard is moving.", "When the skateboard suddenly stops, his body keeps moving forward due to inertia."],
+            ["The acceleration of an object is greater when the force is greater, and smaller when the mass is larger.", "F = ma", "F : force (N)", "m : mass (kg)", "a : acceleration (m/s²)", "Small force\nsmall acceleration", "Large force\nlarge acceleration"],
+            ["For every action, there is an equal and opposite reaction.", "Action force on the wall", "Reaction force on Snoopy", "Charlie pushes down on the ground (action force).", "The ground pushes up on Charlie with an equal force (reaction force)."],
+            ["The three laws work together to explain motion in everyday life.", "1. Inertia (First Law)", "Objects keep their motion unless a force changes it.", "2. Force and Acceleration (Second Law)", "A greater force causes a greater acceleration.", "F = ma", "3. Action and Reaction (Third Law)", "For every action, there is an equal and opposite reaction."]
+        ];
+        const spoken = {"F = ma": "F equals m times a.", "F : force (N)": "F: force, measured in newtons.",
+            "m : mass (kg)": "m: mass, measured in kilograms.",
+            "a : acceleration (m/s²)": "a: acceleration, measured in metres per second squared."};
+        const keys = (value, names) => value && typeof value === "object" && !Array.isArray(value) &&
+            Object.keys(value).length === names.length && names.every(name => Object.prototype.hasOwnProperty.call(value, name));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[newtonFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== newtonId || record.assetFile !== newtonFile || record.contentType !== "image-text" ||
+            record.layout !== "newton-external-controls" || record.transcriptStatus !== "verified" ||
+            record.coordinateStatus !== "not-applicable" || record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1536 ||
+            record.sourceImageDimensions.height !== 1024 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(key => key === newtonFile || imageTTSData[key] &&
+            (imageTTSData[key].imageId === newtonId || imageTTSData[key].assetFile === newtonFile));
+        if (identities.length !== 1 || identities[0] !== newtonFile) return false;
+        let id = 1;
+        for (let p = 0; p < expected.length; p++) {
+            const panel = record.panels[p];
+            if (!keys(panel, ["panelId", "readingOrder", "items"]) || panel.panelId !== p + 1 ||
+                panel.readingOrder !== p + 1 || !Array.isArray(panel.items) || panel.items.length !== expected[p].length) return false;
+            for (let i = 0; i < expected[p].length; i++) {
+                const item = panel.items[i], text = expected[p][i];
+                if (!keys(item, ["itemId", "readingOrder", "sourceText", "ttsText"]) || item.itemId !== "u" + id++ ||
+                    item.readingOrder !== i + 1 || item.sourceText !== text || item.ttsText !== (spoken[text] || text)) return false;
+            }
+        }
+        return true;
+    }
+    let newtonContext = null, newtonEpoch = 0, newtonSession = null, newtonStopPress = null;
+    const newtonOrigins = new WeakMap();
+    const newtonEntries = new WeakMap(), newtonHandoffs = new WeakMap();
+    let newtonMenuIdentity = null;
+    function expireNewton() {
+        const context = newtonContext;
+        if (!context) return;
+        if (newtonSession && newtonSession.context === context) clearNewtonSession(newtonSession.token, true);
+        newtonContext = null;
+        newtonOrigins.delete(context.image);
+        if (context.entries && context.entries.has(englishImageTTSOverlayState.activeTrigger)) closeEnglishImageTTSMenu();
+        if (context.entries) for (const entry of context.entries) newtonEntries.delete(entry);
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerNewtonSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === newtonId || entry.file === newtonFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[newtonFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== newtonId || diagram.file !== newtonFile ||
+            Object.prototype.hasOwnProperty.call(diagram, "images") || !root.isConnected ||
+            root !== document.getElementById("ai-response") || !container.isConnected || !root.contains(container) ||
+            !image.isConnected || !container.contains(image) || !wrapper || !wrapper.classList.contains("image-tts-overlay-wrapper") ||
+            image.getAttribute("src") !== newtonFile || !validateNewtonDraft(record)) return false;
+        expireNewton();
+        const epoch = newtonEpoch;
+        const context = {root, container, image, diagram, wrapper, record, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), controls: null};
+        const valid = () => newtonContext === context && epoch === newtonEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === newtonFile && validateNewtonDraft(record) &&
+            newtonOrigins.get(image) === context;
+        const inspect = records => {
+            if (newtonContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireNewton();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1536 || image.naturalHeight !== 1024) { expireNewton(); return; }
+            context.ready = true;
+            if (!context.controls && !createNewtonExternalControls(context)) expireNewton();
+        };
+        context.error = () => { if (newtonContext === context) expireNewton(); };
+        context.observer = new MutationObserver(inspect);
+        newtonContext = context;
+        newtonOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return newtonContext === context;
+    }
+    function resolveNewtonEntry(trigger) {
+        const context = newtonContext, entry = trigger && newtonEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const records = context.observer.takeRecords();
+        if (records.length) {
+            if (records.some(m => m.type === "attributes" && m.target === context.image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                    n && typeof n.contains === "function" && n.contains(context.image)))) {
+                expireNewton(); return null;
+            }
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === newtonId || item.file === newtonFile)) : [];
+        if (newtonContext !== context || !context.ready || context.epoch !== newtonEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== newtonId ||
+            context.diagram.file !== newtonFile || Object.prototype.hasOwnProperty.call(context.diagram, "images") ||
+            newtonOrigins.get(context.image) !== context || !validateNewtonDraft(context.record) ||
+            !context.root.isConnected || context.root !== document.getElementById("ai-response") ||
+            !context.container.isConnected || !context.root.contains(context.container) ||
+            !context.image.isConnected || context.image.getAttribute("src") !== newtonFile ||
+            !context.image.complete || context.image.naturalWidth !== 1536 || context.image.naturalHeight !== 1024 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !context.wrapper.contains(trigger) ||
+            !context.controls || !context.controls.contains(trigger) || !context.entries.has(trigger) ||
+            !trigger.isConnected || !context.record.panels.includes(entry.panel)) return null;
+        return entry;
+    }
+    function isNewtonSelection(entry, items, mode) {
+        if (!entry || !Array.isArray(items) || !Array.isArray(entry.panel.items)) return false;
+        const allowed = entry.panel.items;
+        return mode === "single" ? items.length === 1 && allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, index) => item === items[index]);
+    }
+    function isNewtonItem(record, item) {
+        return validateNewtonDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginNewtonSession(trigger, items, mode) {
+        const entry = resolveNewtonEntry(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isNewtonSelection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        newtonSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getNewtonSession(token) {
+        const session = newtonSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveNewtonEntry(session.trigger);
+        if (newtonSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isNewtonSelection(entry, session.items, session.mode)) {
+            if (newtonSession === session) clearNewtonSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            controls: session.context.controls, record: session.context.record, panel: session.entry.panel,
+            items: session.items, generation: session.generation});
+    }
+    function clearNewtonSession(token, cancelActive = false) {
+        const session = newtonSession;
+        if (!session || session.token !== token) return false;
+        newtonSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearNewtonSessionForTrigger(trigger) {
+        return Boolean(newtonSession && newtonSession.trigger === trigger && clearNewtonSession(newtonSession.token));
+    }
+    function getNewtonStopContext(trigger) {
+        return newtonSession && newtonSession.trigger === trigger ? getNewtonSession(newtonSession.token) : null;
+    }
+    function captureNewtonStopPress(button) {
+        const session = newtonSession;
+        newtonStopPress = session && getNewtonSession(session.token) ? {button, session} : null;
+    }
+    function handleNewtonStopClick(button) {
+        const press = newtonStopPress;
+        newtonStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(newtonSession), stopped: false};
+        if (newtonSession !== press.session || !getNewtonSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearNewtonSession(press.session.token, true)};
+    }
+    function issueNewtonHandoff(trigger, items, mode) {
+        const entry = resolveNewtonEntry(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) || !isNewtonSelection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        newtonHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeNewtonHandoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = newtonHandoffs.get(token);
+        newtonHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, index) => item === items[index]) ||
+            resolveNewtonEntry(trigger) !== handoff.entry || !isNewtonSelection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function requestNewtonPlayback(trigger, items, mode) {
+        const token = issueNewtonHandoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, token) : false;
+    }
+    function showNewtonMenu(trigger, event) {
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveNewtonEntry(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        if (![r.left,r.top,r.right,r.bottom,r.width,r.height,image.left,image.top,image.right,image.bottom,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            (r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => {
+                const hit = document.elementFromPoint(x,y); return hit === trigger || hit && trigger.contains(hit);
+            })) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Newton 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({});
+        newtonMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (newtonMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                drawMode !== "select" || appState.subjectMode !== "english" || resolveNewtonEntry(trigger) !== entry ||
+                !isNewtonSelection(entry, items, mode)) return;
+            requestNewtonPlayback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.slice(), "group")));
+        entry.panel.items.forEach((item, index) => {
+            const label = "🔊 " + (entry.panel.panelId === 4 ? item.sourceText : "朗讀第 " + (index + 1) + " 項");
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden";
+        positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createNewtonExternalControls(context) {
+        if (!context || context !== newtonContext || !context.ready || context.controls || !validateNewtonDraft(context.record)) return false;
+        const controls = document.createElement("div");
+        controls.className = "newton-external-tts-controls";
+        Object.assign(controls.style, {display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px", margin: "8px 0"});
+        context.controls = controls;
+        for (const panel of context.record.panels) {
+            const button = document.createElement("button");
+            button.type = "button"; button.textContent = "第 " + panel.panelId + " 格朗讀";
+            button.className = "image-tts-image-text-hit-area newton-external-tts-button";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.hidden = false; button.disabled = false;
+            button.setAttribute("aria-label", "Newton 第 " + panel.panelId + " 格朗讀選項");
+            button.setAttribute("aria-haspopup", "true"); button.setAttribute("aria-expanded", "false");
+            Object.assign(button.style, {position: "relative", display: "inline-flex", alignItems: "center",
+                justifyContent: "center", boxSizing: "border-box", minWidth: "44px", minHeight: "44px",
+                padding: "4px 10px", border: "2px solid #0c4a6e", borderRadius: "6px",
+                background: "#fff", color: "#0c4a6e"});
+            button.addEventListener("click", event => showNewtonMenu(button, event));
+            controls.appendChild(button);
+            context.entries.add(button);
+            newtonEntries.set(button, {context, panel});
+        }
+        context.wrapper.appendChild(controls);
+        return context.entries.size === 4;
+    }
     // Volcanic V3: private renderer ownership; overlays remain disabled until playback is connected.
     const volcanicV3File = "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png";
     const volcanicV3Id = "volcanic-craters-calderas-basics";
@@ -35357,6 +35668,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireNewton();
+        newtonEpoch++;
         expireVolcanicV3();
         for (const pending of volcanicV3Pending) pending.revoke();
         volcanicV3Epoch++;
@@ -36244,6 +36557,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         enhanceEnglishHikingImageTTSOverlays(responseRoot);
         enhanceEnglishTelephoneImageTTSOverlays(responseRoot, "render hook");
 
+        const newtonMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === newtonId || entry.file === newtonFile)) : [];
+        const newtonSpec = newtonMatches.length === 1 && diagrams.filter(entry => entry === newtonMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === newtonMatches[0] && entry.spec.imageData.file === newtonFile)
+            : [];
+        if (newtonSpec.length === 1) registerNewtonSource(responseRoot, diagramContainer, newtonSpec[0].image, newtonMatches[0]);
+
         const context = {
             generation: renderGeneration,
             responseRoot,
@@ -36457,6 +36777,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
         getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
         consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
+        consumeNewtonHandoff, isNewtonItem, beginNewtonSession, getNewtonSession, getNewtonStopContext,
+        clearNewtonSessionForTrigger, captureNewtonStopPress, handleNewtonStopClick,
         consumeVolcanicV3PlaybackHandoff, beginVolcanicV3Session, getVolcanicV3Session, getVolcanicV3StopContext,
         captureVolcanicV3StopPress, handleVolcanicV3StopClick,
         clearVolcanicV3Session, clearVolcanicV3SessionForTrigger,
@@ -40899,6 +41221,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishFossilsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishDesertsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -41113,7 +41436,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -41127,6 +41450,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const newtonAuthorization = newtonHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeNewtonHandoff(newtonHandoff, trigger, items) : null;
+    if (newtonHandoff !== null && (!newtonAuthorization || assetFile !== "images/english/newtons-laws-of-motion-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null)) return false;
     const volcanicAuthorization = volcanicV3Handoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVolcanicV3PlaybackHandoff(volcanicV3Handoff, trigger, items) : null;
     if (volcanicV3Handoff !== null && (!volcanicAuthorization || fossilsHandoff !== null || selectedSpeechUnitText !== null ||
@@ -41135,7 +41462,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -41266,6 +41593,7 @@ function speakEnglishImageTTSImageTextSequence(
     if (isAutomobile && (!automobileUnit || selectedSpeechUnitText !== null)) return false;
     const isFossilsHandoff = Boolean(fossilsAuthorization);
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
+    const isNewtonHandoff = Boolean(newtonAuthorization);
     if (isVolcanicV3Handoff && (validateEnglishVolcanicCratersRecord(record, assetFile) !== record ||
         !isEnglishVolcanicCratersSelection(record, volcanicAuthorization.panel, volcanicAuthorization.region, itemList, volcanicAuthorization.mode))) return false;
     if (isFossilsHandoff && (record !== fossilsAuthorization.record ||
@@ -41974,7 +42302,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -42111,9 +42439,10 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
+                !(isNewtonHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
                 !isEnglishTelegraphImageTTSItemText(record,item)) ||
             !isEnglishImageTTSItemText(record, item)) ||
@@ -42325,6 +42654,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const newtonToken = isNewtonHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginNewtonSession(trigger, itemList, newtonAuthorization.mode) : null;
+    if (isNewtonHandoff && !newtonToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Newton 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const forcesToken = isForcesV4
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginForcesSession(trigger, itemList) : null;
     if (isForcesV4 && !forcesToken) {
@@ -42357,7 +42694,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isAutomobile || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAutomobileSession(automobileToken))) &&
         (!isHumanBodyBubble || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHumanBodyBubbleSession(humanBodyBubbleToken))) &&
         (!isFossilsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsSession(fossilsToken))) &&
-        (!isVolcanicV3Handoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3Session(volcanicV3Token)));
+        (!isVolcanicV3Handoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3Session(volcanicV3Token))) &&
+        (!isNewtonHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonSession(newtonToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -42407,6 +42745,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isNewtonHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Newton：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isVolcanicV3Handoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
@@ -42760,8 +43105,8 @@ function speakEnglishImageTTSImageTextSequence(
                         return;
                     }
                     englishTTSState.imageTextSequenceTimer = window.setTimeout(() => {
-                        englishTTSState.imageTextSequenceTimer = 0;
                         if (generation !== englishTTSState.imageTextSequenceGeneration) return;
+                        englishTTSState.imageTextSequenceTimer = 0;
                         if (appState.subjectMode !== "english" || trigger.isConnected === false) {
                             cancelEnglishImageTTSImageTextSequence(true);
                             return;
@@ -42787,7 +43132,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = isMatterStatesOfMatterImageText
+                const delay = isNewtonHandoff ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -42810,8 +43155,8 @@ function speakEnglishImageTTSImageTextSequence(
                     return;
                 }
                 englishTTSState.imageTextSequenceTimer = window.setTimeout(() => {
-                    englishTTSState.imageTextSequenceTimer = 0;
                     if (generation !== englishTTSState.imageTextSequenceGeneration) return;
+                    englishTTSState.imageTextSequenceTimer = 0;
                     playNext();
                 }, delay);
                 setEnglishTTSStatus(isTyphoonsImageText
@@ -46415,6 +46760,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
@@ -46442,6 +46788,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHumanBodyBubbleStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
             }
         });
@@ -46545,6 +46892,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const newton = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleNewtonStopClick(floatingStopButton);
+            if (newton.handled) {
+                if (newton.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const volcanicV3 = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVolcanicV3StopClick(floatingStopButton);

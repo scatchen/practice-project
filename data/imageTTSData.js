@@ -1,4 +1,32 @@
 const imageTTSData = {
+    // Newton uses trusted controls outside the image.
+    "images/english/newtons-laws-of-motion-basics.png": (() => {
+        const panels = [
+            ["An object keeps its motion unless a force changes it.", "The skateboard is moving.", "When the skateboard suddenly stops, his body keeps moving forward due to inertia."],
+            ["The acceleration of an object is greater when the force is greater, and smaller when the mass is larger.", "F = ma", "F : force (N)", "m : mass (kg)", "a : acceleration (m/s²)", "Small force\nsmall acceleration", "Large force\nlarge acceleration"],
+            ["For every action, there is an equal and opposite reaction.", "Action force on the wall", "Reaction force on Snoopy", "Charlie pushes down on the ground (action force).", "The ground pushes up on Charlie with an equal force (reaction force)."],
+            ["The three laws work together to explain motion in everyday life.", "1. Inertia (First Law)", "Objects keep their motion unless a force changes it.", "2. Force and Acceleration (Second Law)", "A greater force causes a greater acceleration.", "F = ma", "3. Action and Reaction (Third Law)", "For every action, there is an equal and opposite reaction."]
+        ];
+        const spoken = {
+            "F = ma": "F equals m times a.",
+            "F : force (N)": "F: force, measured in newtons.",
+            "m : mass (kg)": "m: mass, measured in kilograms.",
+            "a : acceleration (m/s²)": "a: acceleration, measured in metres per second squared."
+        };
+        let nextId = 1;
+        return {
+            imageId: "newtons-laws-of-motion-basics",
+            assetFile: "images/english/newtons-laws-of-motion-basics.png",
+            contentType: "image-text", layout: "newton-external-controls",
+            transcriptStatus: "verified", coordinateStatus: "not-applicable",
+            overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1536, height: 1024},
+            panels: panels.map((texts, index) => ({
+                panelId: index + 1, readingOrder: index + 1,
+                items: texts.map((text, itemIndex) => ({itemId: "u" + nextId++,
+                    readingOrder: itemIndex + 1, sourceText: text, ttsText: spoken[text] || text}))
+            }))
+        };
+    })(),
     "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png": (() => {
         const panels = [
             ["A volcanic crater is a bowl-shaped depression often found at the top of a volcano.", "crater"],
