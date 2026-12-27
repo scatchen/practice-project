@@ -5676,6 +5676,37 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/light-sound-and-waves-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getLightSoundWavesStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Light, Sound & Waves 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/newtons-laws-of-motion-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7243,6 +7274,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearLightSoundWavesSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCavesSession(sequenceTrigger);
     if (sequenceTrigger && sequenceTrigger.classList &&
         sequenceTrigger.classList.contains("forces-v4-hit-area"))
@@ -12399,6 +12431,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isLightSoundWavesItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) return true;
     if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return true;
     if (isEnglishFossilsItemText(record, item)) return true;
@@ -34023,6 +34056,297 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Light, Sound & Waves: renderer-owned mixed-entry source.
+    const lightSoundWavesFile = "images/english/light-sound-and-waves-basics.png";
+    const lightSoundWavesId = "light-sound-and-waves-basics";
+    let lightSoundWavesContext = null, lightSoundWavesEpoch = 0;
+    const lightSoundWavesOrigins = new WeakMap();
+    const lightSoundWavesEntries = new WeakMap(), lightSoundWavesHandoffs = new WeakMap();
+    let lightSoundWavesMenuIdentity = null, lightSoundWavesSession = null, lightSoundWavesStopPress = null;
+    function validateLightSoundWavesDraft(record) {
+        const expected = [
+            ["Light helps us see.", "It travels in straight lines and can be reflected, refracted and split into colors."],
+            ["Sound is a vibration that travels through matter (such as air, water or solids).", "We hear sound when it reaches our ears."],
+            ["Waves are a repeating motion that moves energy, not matter.", "We can see waves in water, light and sound."],
+            ["Light (a light bulb)", "Sound (a speaker)", "Waves (ocean waves)", "Light, Sound and Waves are everywhere!"]
+        ];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[lightSoundWavesFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== lightSoundWavesId || record.assetFile !== lightSoundWavesFile ||
+            record.contentType !== "image-text" || record.layout !== "mixed-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1254 ||
+            record.sourceImageDimensions.height !== 1254 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === lightSoundWavesFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === lightSoundWavesId || imageTTSData[k].assetFile === lightSoundWavesFile));
+        if (identities.length !== 1 || identities[0] !== lightSoundWavesFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text && item.ttsText === text;
+                });
+        });
+    }
+    function expireLightSoundWaves() {
+        const context = lightSoundWavesContext;
+        if (!context) return;
+        if (lightSoundWavesSession && lightSoundWavesSession.context === context)
+            clearLightSoundWavesSession(lightSoundWavesSession.token, true);
+        lightSoundWavesContext = null;
+        lightSoundWavesOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            lightSoundWavesEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerLightSoundWavesSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === lightSoundWavesId || item.file === lightSoundWavesFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[lightSoundWavesFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== lightSoundWavesId ||
+            diagram.file !== lightSoundWavesFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== lightSoundWavesFile ||
+            !validateLightSoundWavesDraft(record)) return false;
+        expireLightSoundWaves();
+        const epoch = lightSoundWavesEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => lightSoundWavesContext === context && epoch === lightSoundWavesEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === lightSoundWavesFile && lightSoundWavesOrigins.get(image) === context &&
+            validateLightSoundWavesDraft(record);
+        const inspect = records => {
+            if (lightSoundWavesContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireLightSoundWaves();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireLightSoundWaves(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createLightSoundWavesEntries(context)) expireLightSoundWaves();
+        };
+        context.error = () => { if (lightSoundWavesContext === context) expireLightSoundWaves(); };
+        context.observer = new MutationObserver(inspect);
+        lightSoundWavesContext = context;
+        lightSoundWavesOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return lightSoundWavesContext === context;
+    }
+    function resolveLightSoundWavesP1(trigger) {
+        const context = lightSoundWavesContext, entry = trigger && lightSoundWavesEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireLightSoundWaves(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === lightSoundWavesId || item.file === lightSoundWavesFile)) : [];
+        if (context !== lightSoundWavesContext || !context.ready || context.epoch !== lightSoundWavesEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== lightSoundWavesId ||
+            context.diagram.file !== lightSoundWavesFile || lightSoundWavesOrigins.get(context.image) !== context ||
+            !validateLightSoundWavesDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== lightSoundWavesFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            (entry.panel.panelId <= 3 ? !context.layer.contains(trigger) || !entry.bounds :
+                entry.panel.panelId !== 4 || !context.controls.contains(trigger) || entry.bounds !== null)) return null;
+        return entry;
+    }
+    function isLightSoundWavesP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items;
+        return mode === "single" ? items.length === 1 && allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueLightSoundWavesP1Handoff(trigger, items, mode) {
+        const entry = resolveLightSoundWavesP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isLightSoundWavesP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        lightSoundWavesHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeLightSoundWavesP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = lightSoundWavesHandoffs.get(token);
+        lightSoundWavesHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveLightSoundWavesP1(trigger) !== handoff.entry ||
+            !isLightSoundWavesP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isLightSoundWavesItem(record, item) {
+        return validateLightSoundWavesDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginLightSoundWavesSession(trigger, items, mode) {
+        const entry = resolveLightSoundWavesP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isLightSoundWavesP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        lightSoundWavesSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getLightSoundWavesSession(token) {
+        const session = lightSoundWavesSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveLightSoundWavesP1(session.trigger);
+        if (lightSoundWavesSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isLightSoundWavesP1Selection(entry, session.items, session.mode)) {
+            if (lightSoundWavesSession === session) clearLightSoundWavesSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearLightSoundWavesSession(token, cancelActive = false) {
+        const session = lightSoundWavesSession;
+        if (!session || session.token !== token) return false;
+        lightSoundWavesSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearLightSoundWavesSessionForTrigger(trigger) {
+        return Boolean(lightSoundWavesSession && lightSoundWavesSession.trigger === trigger && clearLightSoundWavesSession(lightSoundWavesSession.token));
+    }
+    function getLightSoundWavesStopContext(trigger) {
+        return lightSoundWavesSession && lightSoundWavesSession.trigger === trigger ? getLightSoundWavesSession(lightSoundWavesSession.token) : null;
+    }
+    function captureLightSoundWavesStopPress(button) {
+        const session = lightSoundWavesSession;
+        lightSoundWavesStopPress = session && getLightSoundWavesSession(session.token) ? {button, session} : null;
+    }
+    function handleLightSoundWavesStopClick(button) {
+        const press = lightSoundWavesStopPress; lightSoundWavesStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(lightSoundWavesSession), stopped: false};
+        if (lightSoundWavesSession !== press.session || !getLightSoundWavesSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearLightSoundWavesSession(press.session.token, true)};
+    }
+    function requestLightSoundWavesP1Playback(trigger, items, mode) {
+        const token = issueLightSoundWavesP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, token) : false;
+    }
+    function showLightSoundWavesP1Menu(trigger, event) {
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveLightSoundWavesP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Light, Sound & Waves 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); lightSoundWavesMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (lightSoundWavesMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveLightSoundWavesP1(trigger) !== entry ||
+                !isLightSoundWavesP1Selection(entry, items, mode)) return;
+            requestLightSoundWavesP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.slice(), "group")));
+        entry.panel.items.forEach((item, i) => {
+            const label = "🔊 " + (entry.panel.panelId === 4 ? item.sourceText : "朗讀第 " + (i + 1) + " 項");
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createLightSoundWavesEntries(context) {
+        if (!context || context !== lightSoundWavesContext || !context.ready || context.entries.size ||
+            !validateLightSoundWavesDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "light-sound-waves-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1 / 1", pointerEvents: "none"});
+        controls.className = "light-sound-waves-external-controls";
+        Object.assign(controls.style, {display: "flex", justifyContent: "center", margin: "8px 0"});
+        const regions = [[35,262,370,438],[664,262,850,436],[35,786,265,916],null];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[p], bounds = regions[p] && Object.freeze(regions[p].slice());
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = appState.subjectMode !== "english" || drawMode !== "select";
+            button.className = "image-tts-image-text-hit-area light-sound-waves-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Light, Sound & Waves 第 " + panel.panelId + " 格朗讀選項");
+            if (bounds) {
+                Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                    width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                    pointerEvents: button.disabled ? "none" : "auto"});
+                layer.appendChild(button);
+            } else {
+                button.textContent = "P4 朗讀"; button.hidden = false;
+                Object.assign(button.style, {position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center",
+                    boxSizing: "border-box", minWidth: "44px", minHeight: "44px", padding: "4px 10px",
+                    border: "2px solid #0c4a6e", borderRadius: "6px", background: "#fff", color: "#0c4a6e"});
+                controls.appendChild(button);
+            }
+            button.addEventListener("click", event => showLightSoundWavesP1Menu(button, event));
+            context.entries.add(button);
+            lightSoundWavesEntries.set(button, {context, panel, bounds});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 4;
+    }
     // Newton: renderer-owned source. Playback stays fail-closed until external controls and sessions are connected.
     const newtonFile = "images/english/newtons-laws-of-motion-basics.png";
     const newtonId = "newtons-laws-of-motion-basics";
@@ -35668,6 +35992,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireLightSoundWaves();
+        lightSoundWavesEpoch++;
         expireNewton();
         newtonEpoch++;
         expireVolcanicV3();
@@ -36557,6 +36883,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         enhanceEnglishHikingImageTTSOverlays(responseRoot);
         enhanceEnglishTelephoneImageTTSOverlays(responseRoot, "render hook");
 
+        const lightSoundWavesMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === lightSoundWavesId || entry.file === lightSoundWavesFile)) : [];
+        const lightSoundWavesSpec = lightSoundWavesMatches.length === 1 && diagrams.filter(entry => entry === lightSoundWavesMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === lightSoundWavesMatches[0] && entry.spec.imageData.file === lightSoundWavesFile)
+            : [];
+        if (lightSoundWavesSpec.length === 1) registerLightSoundWavesSource(responseRoot, diagramContainer,
+            lightSoundWavesSpec[0].image, lightSoundWavesMatches[0]);
+
         const newtonMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === newtonId || entry.file === newtonFile)) : [];
         const newtonSpec = newtonMatches.length === 1 && diagrams.filter(entry => entry === newtonMatches[0]).length === 1
@@ -36777,6 +37111,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
         getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
         consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
+        consumeLightSoundWavesP1Handoff, isLightSoundWavesItem, beginLightSoundWavesSession,
+        getLightSoundWavesSession, getLightSoundWavesStopContext, clearLightSoundWavesSessionForTrigger,
+        captureLightSoundWavesStopPress, handleLightSoundWavesStopClick,
         consumeNewtonHandoff, isNewtonItem, beginNewtonSession, getNewtonSession, getNewtonStopContext,
         clearNewtonSessionForTrigger, captureNewtonStopPress, handleNewtonStopClick,
         consumeVolcanicV3PlaybackHandoff, beginVolcanicV3Session, getVolcanicV3Session, getVolcanicV3StopContext,
@@ -41221,6 +41558,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isLightSoundWavesItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (validateEnglishVolcanicCratersRecord(record, "images/english/volcanic-craters-calderas-basics-tts-ready-v3.png") === record && record.panels.some(panel => panel.items.includes(item))) return getEnglishTTSUnitText(item.ttsText);
     if (isEnglishFossilsItemText(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -41436,7 +41774,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -41450,6 +41788,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const lightSoundWavesAuthorization = lightSoundWavesHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeLightSoundWavesP1Handoff(lightSoundWavesHandoff, trigger, items) : null;
+    if (lightSoundWavesHandoff !== null && (!lightSoundWavesAuthorization || assetFile !== "images/english/light-sound-and-waves-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null)) return false;
     const newtonAuthorization = newtonHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeNewtonHandoff(newtonHandoff, trigger, items) : null;
     if (newtonHandoff !== null && (!newtonAuthorization || assetFile !== "images/english/newtons-laws-of-motion-basics.png" ||
@@ -41462,7 +41804,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -41594,6 +41936,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isFossilsHandoff = Boolean(fossilsAuthorization);
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
     const isNewtonHandoff = Boolean(newtonAuthorization);
+    const isLightSoundWavesHandoff = Boolean(lightSoundWavesAuthorization);
     if (isVolcanicV3Handoff && (validateEnglishVolcanicCratersRecord(record, assetFile) !== record ||
         !isEnglishVolcanicCratersSelection(record, volcanicAuthorization.panel, volcanicAuthorization.region, itemList, volcanicAuthorization.mode))) return false;
     if (isFossilsHandoff && (record !== fossilsAuthorization.record ||
@@ -42302,7 +42645,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -42439,7 +42782,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isNewtonHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) &&
@@ -42654,6 +42997,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const lightSoundWavesToken = isLightSoundWavesHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginLightSoundWavesSession(trigger, itemList, lightSoundWavesAuthorization.mode) : null;
+    if (isLightSoundWavesHandoff && !lightSoundWavesToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Light, Sound & Waves 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const newtonToken = isNewtonHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginNewtonSession(trigger, itemList, newtonAuthorization.mode) : null;
     if (isNewtonHandoff && !newtonToken) {
@@ -42695,7 +43046,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isHumanBodyBubble || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHumanBodyBubbleSession(humanBodyBubbleToken))) &&
         (!isFossilsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFossilsSession(fossilsToken))) &&
         (!isVolcanicV3Handoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicV3Session(volcanicV3Token))) &&
-        (!isNewtonHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonSession(newtonToken)));
+        (!isNewtonHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonSession(newtonToken))) &&
+        (!isLightSoundWavesHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getLightSoundWavesSession(lightSoundWavesToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -42745,6 +43097,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isLightSoundWavesHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Light, Sound & Waves：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isNewtonHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
@@ -43132,7 +43491,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = isNewtonHandoff ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -46761,6 +47120,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureLightSoundWavesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
         });
         floatingStopButton.addEventListener("keydown", event => {
@@ -46789,6 +47149,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureLightSoundWavesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCavesStopPress(floatingStopButton);
             }
         });
@@ -46892,6 +47253,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const lightSoundWaves = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleLightSoundWavesStopClick(floatingStopButton);
+            if (lightSoundWaves.handled) {
+                if (lightSoundWaves.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const newton = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleNewtonStopClick(floatingStopButton);

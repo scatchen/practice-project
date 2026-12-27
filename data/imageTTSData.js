@@ -1,4 +1,24 @@
 const imageTTSData = {
+    // Light, Sound & Waves: trusted image entries and an external P4 control.
+    "images/english/light-sound-and-waves-basics.png": (() => {
+        const panels = [
+            ["Light helps us see.", "It travels in straight lines and can be reflected, refracted and split into colors."],
+            ["Sound is a vibration that travels through matter (such as air, water or solids).", "We hear sound when it reaches our ears."],
+            ["Waves are a repeating motion that moves energy, not matter.", "We can see waves in water, light and sound."],
+            ["Light (a light bulb)", "Sound (a speaker)", "Waves (ocean waves)", "Light, Sound and Waves are everywhere!"]
+        ];
+        let nextId = 1;
+        return {
+            imageId: "light-sound-and-waves-basics",
+            assetFile: "images/english/light-sound-and-waves-basics.png",
+            contentType: "image-text", layout: "mixed-entries",
+            transcriptStatus: "verified", coordinateStatus: "estimated",
+            overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((texts, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: texts.map((text, itemIndex) => ({itemId: "u" + nextId++,
+                    readingOrder: itemIndex + 1, sourceText: text, ttsText: text}))}))
+        };
+    })(),
     // Newton uses trusted controls outside the image.
     "images/english/newtons-laws-of-motion-basics.png": (() => {
         const panels = [
