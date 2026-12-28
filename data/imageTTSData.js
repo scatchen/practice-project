@@ -1,4 +1,22 @@
 const imageTTSData = {
+    // Electricity & Magnetism: four trusted image entries.
+    "images/english/electricity-and-magnetism-basics.png": (() => {
+        const panels = [
+            ["Electricity is the movement of electric charges, usually electrons, through a material."],
+            ["Magnetism is a force that can attract certain metals and other magnets."],
+            ["Electricity powers our daily lives.", "It lights our homes, runs our devices, and helps us stay connected."],
+            ["Magnets are used in many places, like compasses, speakers, and refrigerators."]
+        ];
+        let nextId = 1;
+        return {
+            imageId: "electricity-and-magnetism-basics", assetFile: "images/english/electricity-and-magnetism-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((texts, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: texts.map((text, itemIndex) => ({itemId: "u" + nextId++, readingOrder: itemIndex + 1,
+                    sourceText: text, ttsText: text}))}))
+        };
+    })(),
     // Reflection & Refraction: five trusted image entries; P3 has two distinct columns.
     "images/english/reflection-and-refraction-basics.png": (() => {
         const panels = [
