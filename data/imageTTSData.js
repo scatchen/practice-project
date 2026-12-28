@@ -1,4 +1,91 @@
 const imageTTSData = {
+    // Voltage, Current & Resistance: four trusted image entries.
+    "images/english/voltage-current-and-resistance-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "Voltage",
+                                    "Voltage"
+                        ],
+                        [
+                                    "Voltage pushes electric charges through a circuit.",
+                                    "Voltage pushes electric charges through a circuit."
+                        ],
+                        [
+                                    "Voltage pushes charges",
+                                    "Voltage pushes charges"
+                        ]
+            ],
+            [
+                        [
+                                    "Current",
+                                    "Current"
+                        ],
+                        [
+                                    "Electric current is the flow of electric charge.",
+                                    "Electric current is the flow of electric charge."
+                        ],
+                        [
+                                    "Current = flow of electric charge (electrons)",
+                                    "Current equals flow of electric charge, electrons."
+                        ]
+            ],
+            [
+                        [
+                                    "Resistance",
+                                    "Resistance"
+                        ],
+                        [
+                                    "Resistance makes it harder for electric current to flow.",
+                                    "Resistance makes it harder for electric current to flow."
+                        ],
+                        [
+                                    "Low resistance (easy to flow)",
+                                    "Low resistance, easy to flow."
+                        ],
+                        [
+                                    "High resistance (harder to flow)",
+                                    "High resistance, harder to flow."
+                        ]
+            ],
+            [
+                        [
+                                    "Ohm’s Law",
+                                    "Ohm’s Law"
+                        ],
+                        [
+                                    "Voltage, current and resistance are related by Ohm’s Law.",
+                                    "Voltage, current and resistance are related by Ohm’s Law."
+                        ],
+                        [
+                                    "V = I R",
+                                    "V equals I times R."
+                        ],
+                        [
+                                    "Voltage (V) volts (V)",
+                                    "Voltage, V, volts, V."
+                        ],
+                        [
+                                    "Current (I) amperes (A)",
+                                    "Current, I, amperes, A."
+                        ],
+                        [
+                                    "Resistance (R) ohms (Ω)",
+                    "Resistance, R, ohms."
+                        ],
+                        [
+                                    "Voltage = Current × Resistance",
+                                    "Voltage equals current times resistance."
+                        ]
+            ]
+];
+        let nextId = 1;
+        return { imageId: "voltage-current-and-resistance-basics", assetFile: "images/english/voltage-current-and-resistance-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified", coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1448, height: 1086},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText, ttsText], i) => ({itemId: "u" + nextId++, readingOrder: i + 1, sourceText, ttsText}))})) };
+    })(),
     // Electricity & Magnetism: four trusted image entries.
     "images/english/electricity-and-magnetism-basics.png": (() => {
         const panels = [

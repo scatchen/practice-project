@@ -5676,6 +5676,37 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/voltage-current-and-resistance-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVoltageCurrentResistanceStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Voltage, Current & Resistance 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/electricity-and-magnetism-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getElectricityMagnetismStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -6865,6 +6896,15 @@ function positionEnglishTTSFloatingStopButton() {
             englishTTSState.activeImageTTSWrapper
         )) {
             button.hidden = true;
+            const voltageSession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVoltageCurrentResistanceStopContext(imageTextTrigger);
+            if (voltageSession && voltageSession.trigger === imageTextTrigger &&
+                voltageSession.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                cancelEnglishImageTTSImageTextSequence(true);
+                setEnglishTTSStatus("Voltage, Current & Resistance：找不到安全的 Stop 位置，已停止朗讀。");
+                updateEnglishTTSControls();
+                return;
+            }
             const electricitySession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getElectricityMagnetismStopContext(imageTextTrigger);
             if (electricitySession && electricitySession.trigger === imageTextTrigger &&
                 electricitySession.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -7345,6 +7385,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVoltageCurrentResistanceSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearElectricityMagnetismSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearReflectionRefractionSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearLightSoundWavesSessionForTrigger(sequenceTrigger);
@@ -12504,6 +12545,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isElectricityMagnetismItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isReflectionRefractionItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isLightSoundWavesItem(record, item)) return true;
@@ -34131,6 +34173,365 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Voltage, Current & Resistance: renderer-owned mixed-entry source.
+    const voltageCurrentResistanceFile = "images/english/voltage-current-and-resistance-basics.png";
+    const voltageCurrentResistanceId = "voltage-current-and-resistance-basics";
+    const voltageCurrentResistanceEnabled = true;
+    let voltageCurrentResistanceContext = null, voltageCurrentResistanceEpoch = 0;
+    const voltageCurrentResistanceOrigins = new WeakMap();
+    const voltageCurrentResistanceEntries = new WeakMap(), voltageCurrentResistanceHandoffs = new WeakMap();
+    let voltageCurrentResistanceMenuIdentity = null, voltageCurrentResistanceSession = null, voltageCurrentResistanceStopPress = null;
+    function validateVoltageCurrentResistanceDraft(record) {
+        const expected = [
+            [
+                        [
+                                    "Voltage",
+                                    "Voltage"
+                        ],
+                        [
+                                    "Voltage pushes electric charges through a circuit.",
+                                    "Voltage pushes electric charges through a circuit."
+                        ],
+                        [
+                                    "Voltage pushes charges",
+                                    "Voltage pushes charges"
+                        ]
+            ],
+            [
+                        [
+                                    "Current",
+                                    "Current"
+                        ],
+                        [
+                                    "Electric current is the flow of electric charge.",
+                                    "Electric current is the flow of electric charge."
+                        ],
+                        [
+                                    "Current = flow of electric charge (electrons)",
+                                    "Current equals flow of electric charge, electrons."
+                        ]
+            ],
+            [
+                        [
+                                    "Resistance",
+                                    "Resistance"
+                        ],
+                        [
+                                    "Resistance makes it harder for electric current to flow.",
+                                    "Resistance makes it harder for electric current to flow."
+                        ],
+                        [
+                                    "Low resistance (easy to flow)",
+                                    "Low resistance, easy to flow."
+                        ],
+                        [
+                                    "High resistance (harder to flow)",
+                                    "High resistance, harder to flow."
+                        ]
+            ],
+            [
+                        [
+                                    "Ohm’s Law",
+                                    "Ohm’s Law"
+                        ],
+                        [
+                                    "Voltage, current and resistance are related by Ohm’s Law.",
+                                    "Voltage, current and resistance are related by Ohm’s Law."
+                        ],
+                        [
+                                    "V = I R",
+                                    "V equals I times R."
+                        ],
+                        [
+                                    "Voltage (V) volts (V)",
+                                    "Voltage, V, volts, V."
+                        ],
+                        [
+                                    "Current (I) amperes (A)",
+                                    "Current, I, amperes, A."
+                        ],
+                        [
+                                    "Resistance (R) ohms (Ω)",
+                    "Resistance, R, ohms."
+                        ],
+                        [
+                                    "Voltage = Current × Resistance",
+                                    "Voltage equals current times resistance."
+                        ]
+            ]
+];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[voltageCurrentResistanceFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== voltageCurrentResistanceId || record.assetFile !== voltageCurrentResistanceFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1448 ||
+            record.sourceImageDimensions.height !== 1086 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === voltageCurrentResistanceFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === voltageCurrentResistanceId || imageTTSData[k].assetFile === voltageCurrentResistanceFile));
+        if (identities.length !== 1 || identities[0] !== voltageCurrentResistanceFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[1];
+                });
+        });
+    }
+    function expireVoltageCurrentResistance() {
+        const context = voltageCurrentResistanceContext;
+        if (!context) return;
+        if (voltageCurrentResistanceSession && voltageCurrentResistanceSession.context === context)
+            clearVoltageCurrentResistanceSession(voltageCurrentResistanceSession.token, true);
+        voltageCurrentResistanceContext = null;
+        voltageCurrentResistanceOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            voltageCurrentResistanceEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerVoltageCurrentResistanceSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === voltageCurrentResistanceId || item.file === voltageCurrentResistanceFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[voltageCurrentResistanceFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== voltageCurrentResistanceId ||
+            diagram.file !== voltageCurrentResistanceFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== voltageCurrentResistanceFile ||
+            !validateVoltageCurrentResistanceDraft(record)) return false;
+        expireVoltageCurrentResistance();
+        const epoch = voltageCurrentResistanceEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => voltageCurrentResistanceContext === context && epoch === voltageCurrentResistanceEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === voltageCurrentResistanceFile && voltageCurrentResistanceOrigins.get(image) === context &&
+            validateVoltageCurrentResistanceDraft(record);
+        const inspect = records => {
+            if (voltageCurrentResistanceContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireVoltageCurrentResistance();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1448 || image.naturalHeight !== 1086) { expireVoltageCurrentResistance(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createVoltageCurrentResistanceEntries(context)) expireVoltageCurrentResistance();
+        };
+        context.error = () => { if (voltageCurrentResistanceContext === context) expireVoltageCurrentResistance(); };
+        context.observer = new MutationObserver(inspect);
+        voltageCurrentResistanceContext = context;
+        voltageCurrentResistanceOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return voltageCurrentResistanceContext === context;
+    }
+    function resolveVoltageCurrentResistanceP1(trigger) {
+        const context = voltageCurrentResistanceContext, entry = trigger && voltageCurrentResistanceEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireVoltageCurrentResistance(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === voltageCurrentResistanceId || item.file === voltageCurrentResistanceFile)) : [];
+        if (context !== voltageCurrentResistanceContext || !context.ready || context.epoch !== voltageCurrentResistanceEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== voltageCurrentResistanceId ||
+            context.diagram.file !== voltageCurrentResistanceFile || voltageCurrentResistanceOrigins.get(context.image) !== context ||
+            !validateVoltageCurrentResistanceDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== voltageCurrentResistanceFile || !context.image.complete ||
+            context.image.naturalWidth !== 1448 || context.image.naturalHeight !== 1086 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isVoltageCurrentResistanceP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items;
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueVoltageCurrentResistanceP1Handoff(trigger, items, mode) {
+        if (!voltageCurrentResistanceEnabled) return null;
+        const entry = resolveVoltageCurrentResistanceP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isVoltageCurrentResistanceP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        voltageCurrentResistanceHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeVoltageCurrentResistanceP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = voltageCurrentResistanceHandoffs.get(token);
+        voltageCurrentResistanceHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveVoltageCurrentResistanceP1(trigger) !== handoff.entry ||
+            !isVoltageCurrentResistanceP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isVoltageCurrentResistanceItem(record, item) {
+        return validateVoltageCurrentResistanceDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginVoltageCurrentResistanceSession(trigger, items, mode) {
+        const entry = resolveVoltageCurrentResistanceP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isVoltageCurrentResistanceP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        voltageCurrentResistanceSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getVoltageCurrentResistanceSession(token) {
+        const session = voltageCurrentResistanceSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveVoltageCurrentResistanceP1(session.trigger);
+        if (voltageCurrentResistanceSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isVoltageCurrentResistanceP1Selection(entry, session.items, session.mode)) {
+            if (voltageCurrentResistanceSession === session) clearVoltageCurrentResistanceSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearVoltageCurrentResistanceSession(token, cancelActive = false) {
+        const session = voltageCurrentResistanceSession;
+        if (!session || session.token !== token) return false;
+        voltageCurrentResistanceSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearVoltageCurrentResistanceSessionForTrigger(trigger) {
+        return Boolean(voltageCurrentResistanceSession && voltageCurrentResistanceSession.trigger === trigger && clearVoltageCurrentResistanceSession(voltageCurrentResistanceSession.token));
+    }
+    function getVoltageCurrentResistanceStopContext(trigger) {
+        return voltageCurrentResistanceSession && voltageCurrentResistanceSession.trigger === trigger ? getVoltageCurrentResistanceSession(voltageCurrentResistanceSession.token) : null;
+    }
+    function captureVoltageCurrentResistanceStopPress(button) {
+        const session = voltageCurrentResistanceSession;
+        voltageCurrentResistanceStopPress = session && getVoltageCurrentResistanceSession(session.token) ? {button, session} : null;
+    }
+    function handleVoltageCurrentResistanceStopClick(button) {
+        const press = voltageCurrentResistanceStopPress; voltageCurrentResistanceStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(voltageCurrentResistanceSession), stopped: false};
+        if (voltageCurrentResistanceSession !== press.session || !getVoltageCurrentResistanceSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearVoltageCurrentResistanceSession(press.session.token, true)};
+    }
+    function requestVoltageCurrentResistanceP1Playback(trigger, items, mode) {
+        const token = issueVoltageCurrentResistanceP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, token) : false;
+    }
+    function showVoltageCurrentResistanceP1Menu(trigger, event) {
+        if (!voltageCurrentResistanceEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveVoltageCurrentResistanceP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1448)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1086)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1448) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1086) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Voltage, Current & Resistance 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); voltageCurrentResistanceMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (voltageCurrentResistanceMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveVoltageCurrentResistanceP1(trigger) !== entry ||
+                !isVoltageCurrentResistanceP1Selection(entry, items, mode)) return;
+            requestVoltageCurrentResistanceP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.slice(), "group")));
+        entry.allowed.forEach((item, i) => {
+            const label = "🔊 " + (item.sourceText);
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createVoltageCurrentResistanceEntries(context) {
+        if (!context || context !== voltageCurrentResistanceContext || !context.ready || context.entries.size ||
+            !validateVoltageCurrentResistanceDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "voltage-current-resistance-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "4 / 3", pointerEvents: "none"});
+        controls.className = "voltage-current-resistance-controls";
+        controls.hidden = true;
+        const regions = [[125,12,485,176],[850,12,1250,174],[125,555,560,700],[850,555,1320,718]];
+        const panelIndexes = [0,1,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const allowed = Object.freeze(panel.items.slice());
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = appState.subjectMode !== "english" || drawMode !== "select";
+            button.className = "image-tts-image-text-hit-area voltage-current-resistance-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Voltage, Current & Resistance 第 " + panel.panelId + " 格" + "朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1448*100)+"%", top: (bounds[1]/1086*100)+"%",
+                width: ((bounds[2]-bounds[0])/1448*100)+"%", height: ((bounds[3]-bounds[1])/1086*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showVoltageCurrentResistanceP1Menu(button, event));
+            context.entries.add(button);
+            voltageCurrentResistanceEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 4;
+    }
     // Electricity & Magnetism: renderer-owned mixed-entry source.
     const electricityMagnetismFile = "images/english/electricity-and-magnetism-basics.png";
     const electricityMagnetismId = "electricity-and-magnetism-basics";
@@ -36638,6 +37039,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expireVoltageCurrentResistance();
+        voltageCurrentResistanceEpoch++;
         expireElectricityMagnetism();
         electricityMagnetismEpoch++;
         expireReflectionRefraction();
@@ -37533,6 +37936,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         enhanceEnglishHikingImageTTSOverlays(responseRoot);
         enhanceEnglishTelephoneImageTTSOverlays(responseRoot, "render hook");
 
+        const voltageCurrentResistanceMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === voltageCurrentResistanceId || entry.file === voltageCurrentResistanceFile)) : [];
+        const voltageCurrentResistanceSpec = voltageCurrentResistanceMatches.length === 1 && diagrams.filter(entry => entry === voltageCurrentResistanceMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === voltageCurrentResistanceMatches[0] && entry.spec.imageData.file === voltageCurrentResistanceFile) : [];
+        if (voltageCurrentResistanceSpec.length === 1) registerVoltageCurrentResistanceSource(responseRoot, diagramContainer,
+            voltageCurrentResistanceSpec[0].image, voltageCurrentResistanceMatches[0]);
+
         const electricityMagnetismMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === electricityMagnetismId || entry.file === electricityMagnetismFile)) : [];
         const electricityMagnetismSpec = electricityMagnetismMatches.length === 1 && diagrams.filter(entry => entry === electricityMagnetismMatches[0]).length === 1
@@ -37775,6 +38185,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
         getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
         consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
+        consumeVoltageCurrentResistanceP1Handoff, isVoltageCurrentResistanceItem, beginVoltageCurrentResistanceSession,
+        getVoltageCurrentResistanceSession, getVoltageCurrentResistanceStopContext, clearVoltageCurrentResistanceSessionForTrigger,
+        captureVoltageCurrentResistanceStopPress, handleVoltageCurrentResistanceStopClick,
         consumeElectricityMagnetismP1Handoff, isElectricityMagnetismItem, beginElectricityMagnetismSession,
         getElectricityMagnetismSession, getElectricityMagnetismStopContext, clearElectricityMagnetismSessionForTrigger,
         captureElectricityMagnetismStopPress, handleElectricityMagnetismStopClick,
@@ -42228,6 +42641,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isElectricityMagnetismItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isReflectionRefractionItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isLightSoundWavesItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -42446,7 +42860,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -42460,6 +42874,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const voltageCurrentResistanceAuthorization = voltageCurrentResistanceHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVoltageCurrentResistanceP1Handoff(voltageCurrentResistanceHandoff, trigger, items) : null;
+    if (voltageCurrentResistanceHandoff !== null && (!voltageCurrentResistanceAuthorization || assetFile !== "images/english/voltage-current-and-resistance-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null)) return false;
     const electricityMagnetismAuthorization = electricityMagnetismHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeElectricityMagnetismP1Handoff(electricityMagnetismHandoff, trigger, items) : null;
     if (electricityMagnetismHandoff !== null && (!electricityMagnetismAuthorization || assetFile !== "images/english/electricity-and-magnetism-basics.png" ||
@@ -42484,7 +42902,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -42616,6 +43034,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isFossilsHandoff = Boolean(fossilsAuthorization);
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
     const isNewtonHandoff = Boolean(newtonAuthorization);
+    const isVoltageCurrentResistanceHandoff = Boolean(voltageCurrentResistanceAuthorization);
     const isElectricityMagnetismHandoff = Boolean(electricityMagnetismAuthorization);
     const isReflectionRefractionHandoff = Boolean(reflectionRefractionAuthorization);
     const isLightSoundWavesHandoff = Boolean(lightSoundWavesAuthorization);
@@ -43327,7 +43746,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -43464,9 +43883,10 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
+                !(isVoltageCurrentResistanceHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) &&
                 !(isNewtonHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) &&
                 !isEnglishEnergyTransformationsImageTTSItemText(record, item) &&
                 !isEnglishTelegraphImageTTSItemText(record,item)) ||
@@ -43679,6 +44099,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const voltageCurrentResistanceToken = isVoltageCurrentResistanceHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginVoltageCurrentResistanceSession(trigger, itemList, voltageCurrentResistanceAuthorization.mode) : null;
+    if (isVoltageCurrentResistanceHandoff && !voltageCurrentResistanceToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Voltage, Current & Resistance 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const electricityMagnetismToken = isElectricityMagnetismHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginElectricityMagnetismSession(trigger, itemList, electricityMagnetismAuthorization.mode) : null;
     if (isElectricityMagnetismHandoff && !electricityMagnetismToken) {
@@ -43747,7 +44175,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isNewtonHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getNewtonSession(newtonToken))) &&
         (!isLightSoundWavesHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getLightSoundWavesSession(lightSoundWavesToken))) &&
         (!isReflectionRefractionHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getReflectionRefractionSession(reflectionRefractionToken))) &&
-        (!isElectricityMagnetismHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getElectricityMagnetismSession(electricityMagnetismToken)));
+        (!isElectricityMagnetismHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getElectricityMagnetismSession(electricityMagnetismToken))) &&
+        (!isVoltageCurrentResistanceHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVoltageCurrentResistanceSession(voltageCurrentResistanceToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -43797,6 +44226,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isVoltageCurrentResistanceHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Voltage, Current & Resistance：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isElectricityMagnetismHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
@@ -44205,7 +44641,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -47834,6 +48270,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVoltageCurrentResistanceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureElectricityMagnetismStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureReflectionRefractionStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureLightSoundWavesStopPress(floatingStopButton);
@@ -47865,6 +48302,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVoltageCurrentResistanceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureElectricityMagnetismStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureReflectionRefractionStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureLightSoundWavesStopPress(floatingStopButton);
@@ -47971,6 +48409,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const voltageCurrentResistance = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVoltageCurrentResistanceStopClick(floatingStopButton);
+            if (voltageCurrentResistance.handled) {
+                if (voltageCurrentResistance.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const electricityMagnetism = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleElectricityMagnetismStopClick(floatingStopButton);
