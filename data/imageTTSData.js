@@ -1,4 +1,22 @@
 const imageTTSData = {
+    // Reflection & Refraction: five trusted image entries; P3 has two distinct columns.
+    "images/english/reflection-and-refraction-basics.png": (() => {
+        const panels = [
+            ["Light bounces off a surface."],
+            ["Light bends when it moves from one material to another."],
+            ["Reflection", "Light bounces off.", "Refraction", "Light bends."],
+            ["Light changes direction in many everyday situations.", "Mirror", "Glasses", "Magnifying Glass", "Objects in Water"]
+        ];
+        let nextId = 1;
+        return {
+            imageId: "reflection-and-refraction-basics", assetFile: "images/english/reflection-and-refraction-basics.png",
+            contentType: "image-text", layout: "five-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1536, height: 1024},
+            panels: panels.map((texts, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: texts.map((text, itemIndex) => ({itemId: "u" + nextId++, readingOrder: itemIndex + 1,
+                    sourceText: text, ttsText: text}))}))
+        };
+    })(),
     // Light, Sound & Waves: trusted image entries and an external P4 control.
     "images/english/light-sound-and-waves-basics.png": (() => {
         const panels = [
