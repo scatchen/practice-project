@@ -1,4 +1,133 @@
 const imageTTSData = {
+    // Chemical Reactions: four trusted image entries.
+    "images/english/chemical-reactions-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "A chemical reaction is a process that changes one or more substances into new substances.",
+                                    "A chemical reaction is a process that changes one or more substances into new substances.",
+                                    true
+                        ],
+                        [
+                                    "The original substances are called reactants, and the new substances are called products.",
+                                    "The original substances are called reactants, and the new substances are called products.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Example: Burning wood",
+                                    "Example: Burning wood",
+                                    true
+                        ],
+                        [
+                                    "Wood (reactant)",
+                                    "Wood (reactant)",
+                                    true
+                        ],
+                        [
+                                    "O₂",
+                                    "O two",
+                                    false
+                        ],
+                        [
+                                    "Oxygen (reactant)",
+                                    "Oxygen (reactant)",
+                                    true
+                        ],
+                        [
+                                    "Carbon dioxide + Water (products)",
+                                    "Carbon dioxide plus Water (products)",
+                                    true
+                        ],
+                        [
+                                    "The wood and oxygen react to form new substances!",
+                                    "The wood and oxygen react to form new substances!",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Example: Vinegar and baking soda",
+                                    "Example: Vinegar and baking soda",
+                                    true
+                        ],
+                        [
+                                    "VINEGAR",
+                                    "VINEGAR",
+                                    false
+                        ],
+                        [
+                                    "Vinegar (reactant)",
+                                    "Vinegar (reactant)",
+                                    true
+                        ],
+                        [
+                                    "BAKING SODA",
+                                    "BAKING SODA",
+                                    false
+                        ],
+                        [
+                                    "Baking soda (reactant)",
+                                    "Baking soda (reactant)",
+                                    true
+                        ],
+                        [
+                                    "Carbon dioxide + Water (products)",
+                                    "Carbon dioxide plus Water (products)",
+                                    true
+                        ],
+                        [
+                                    "You can see bubbles!",
+                                    "You can see bubbles!",
+                                    true
+                        ],
+                        [
+                                    "That means a new substance is forming!",
+                                    "That means a new substance is forming!",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Common signs of a chemical reaction",
+                                    "Common signs of a chemical reaction",
+                                    true
+                        ],
+                        [
+                                    "Change in temperature (heat or light)",
+                                    "Change in temperature (heat or light)",
+                                    true
+                        ],
+                        [
+                                    "Bubbles or gas",
+                                    "Bubbles or gas",
+                                    true
+                        ],
+                        [
+                                    "Change in color",
+                                    "Change in color",
+                                    true
+                        ],
+                        [
+                                    "Formation of a solid (such as a precipitate)",
+                                    "Formation of a solid (such as a precipitate)",
+                                    true
+                        ],
+                        [
+                                    "Chemical reactions make new substances with different properties!",
+                                    "Chemical reactions make new substances with different properties!",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return { imageId: "chemical-reactions-basics", assetFile: "images/english/chemical-reactions-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified", coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText, ttsText, includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1, sourceText, ttsText, includeInGroup}))})) };
+    })(),
     // Voltage, Current & Resistance: four trusted image entries.
     "images/english/voltage-current-and-resistance-basics.png": (() => {
         const panels = [
