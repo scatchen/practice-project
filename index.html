@@ -5676,6 +5676,37 @@ function placeEnglishForcesV4StopCandidate(button, wrapper, trigger) {
 function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
     const trigger = englishTTSState.activeSpeechTrigger;
     const record = trigger && trigger._englishImageTTSImageTextRecord;
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/pressure-and-buoyancy-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPressureBuoyancyStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Pressure & Buoyancy 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/chemical-reactions-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getChemicalReactionsStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -6927,6 +6958,15 @@ function positionEnglishTTSFloatingStopButton() {
             englishTTSState.activeImageTTSWrapper
         )) {
             button.hidden = true;
+            const pressureSession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPressureBuoyancyStopContext(imageTextTrigger);
+            if (pressureSession && pressureSession.trigger === imageTextTrigger &&
+                pressureSession.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                cancelEnglishImageTTSImageTextSequence(true);
+                setEnglishTTSStatus("Pressure & Buoyancy：找不到安全的 Stop 位置，已停止朗讀。");
+                updateEnglishTTSControls();
+                return;
+            }
             const chemicalSession = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getChemicalReactionsStopContext(imageTextTrigger);
             if (chemicalSession && chemicalSession.trigger === imageTextTrigger &&
                 chemicalSession.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -7425,6 +7465,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFossilsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPressureBuoyancySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearChemicalReactionsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVoltageCurrentResistanceSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearElectricityMagnetismSessionForTrigger(sequenceTrigger);
@@ -12586,6 +12627,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 }
 
 function isEnglishImageTTSItemText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isChemicalReactionsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isElectricityMagnetismItem(record, item)) return true;
@@ -34215,6 +34257,442 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         image.addEventListener("error", context.error);
         if (image.complete) context.load();
     }
+    // Pressure & Buoyancy: renderer-owned mixed-entry source.
+    const pressureBuoyancyFile = "images/english/pressure-and-buoyancy-basics.png";
+    const pressureBuoyancyId = "pressure-and-buoyancy-basics";
+    const pressureBuoyancyEnabled = true;
+    let pressureBuoyancyContext = null, pressureBuoyancyEpoch = 0;
+    const pressureBuoyancyOrigins = new WeakMap();
+    const pressureBuoyancyEntries = new WeakMap(), pressureBuoyancyHandoffs = new WeakMap();
+    let pressureBuoyancyMenuIdentity = null, pressureBuoyancySession = null, pressureBuoyancyStopPress = null;
+    function validatePressureBuoyancyDraft(record) {
+        const expected = [
+            [
+                        [
+                                    "Pressure",
+                                    "Pressure",
+                                    true
+                        ],
+                        [
+                                    "Pressure is the force acting on an area.",
+                                    "Pressure is the force acting on an area.",
+                                    true
+                        ],
+                        [
+                                    "Pressure = Force / Area",
+                                    "Pressure equals force divided by area.",
+                                    true
+                        ],
+                        [
+                                    "Pa",
+                                    "pascals",
+                                    true
+                        ],
+                        [
+                                    "Force",
+                                    "Force",
+                                    true
+                        ],
+                        [
+                                    "N",
+                                    "newtons",
+                                    true
+                        ],
+                        [
+                                    "Area",
+                                    "Area",
+                                    true
+                        ],
+                        [
+                                    "m²",
+                                    "square metres",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Pressure in Liquids",
+                                    "Pressure in Liquids",
+                                    true
+                        ],
+                        [
+                                    "The pressure in a liquid increases the deeper you go.",
+                                    "The pressure in a liquid increases the deeper you go.",
+                                    true
+                        ],
+                        [
+                                    "Shallow water",
+                                    "Shallow water",
+                                    true
+                        ],
+                        [
+                                    "lower pressure",
+                                    "lower pressure",
+                                    true
+                        ],
+                        [
+                                    "Deeper water",
+                                    "Deeper water",
+                                    true
+                        ],
+                        [
+                                    "higher pressure",
+                                    "higher pressure",
+                                    true
+                        ],
+                        [
+                                    "Even deeper",
+                                    "Even deeper",
+                                    true
+                        ],
+                        [
+                                    "even higher pressure",
+                                    "even higher pressure",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Buoyancy",
+                                    "Buoyancy",
+                                    true
+                        ],
+                        [
+                                    "A liquid pushes upward on an object.",
+                                    "A liquid pushes upward on an object.",
+                                    true
+                        ],
+                        [
+                                    "Buoyancy is an upward force caused by the liquid.",
+                                    "Buoyancy is an upward force caused by the liquid.",
+                                    true
+                        ],
+                        [
+                                    "It helps objects float.",
+                                    "It helps objects float.",
+                                    true
+                        ],
+                        [
+                                    "Buoyant force",
+                                    "Buoyant force",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Floating or Sinking",
+                                    "Floating or Sinking",
+                                    true
+                        ],
+                        [
+                                    "An object floats or sinks depending on its density and the buoyant force.",
+                                    "An object floats or sinks depending on its density and the buoyant force.",
+                                    true
+                        ],
+                        [
+                                    "Float",
+                                    "Float",
+                                    true
+                        ],
+                        [
+                                    "Less dense than water",
+                                    "Less dense than water",
+                                    true
+                        ],
+                        [
+                                    "Neutral",
+                                    "Neutral",
+                                    true
+                        ],
+                        [
+                                    "Same density as water",
+                                    "Same density as water",
+                                    true
+                        ],
+                        [
+                                    "Sink",
+                                    "Sink",
+                                    true
+                        ],
+                        [
+                                    "More dense than water",
+                                    "More dense than water",
+                                    true
+                        ]
+            ]
+];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[pressureBuoyancyFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== pressureBuoyancyId || record.assetFile !== pressureBuoyancyFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1536 ||
+            record.sourceImageDimensions.height !== 1024 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === pressureBuoyancyFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === pressureBuoyancyId || imageTTSData[k].assetFile === pressureBuoyancyFile));
+        if (identities.length !== 1 || identities[0] !== pressureBuoyancyFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[1] && item.includeInGroup === text[2];
+                });
+        });
+    }
+    function expirePressureBuoyancy() {
+        const context = pressureBuoyancyContext;
+        if (!context) return;
+        if (pressureBuoyancySession && pressureBuoyancySession.context === context)
+            clearPressureBuoyancySession(pressureBuoyancySession.token, true);
+        pressureBuoyancyContext = null;
+        pressureBuoyancyOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            pressureBuoyancyEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerPressureBuoyancySource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === pressureBuoyancyId || item.file === pressureBuoyancyFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[pressureBuoyancyFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== pressureBuoyancyId ||
+            diagram.file !== pressureBuoyancyFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== pressureBuoyancyFile ||
+            !validatePressureBuoyancyDraft(record)) return false;
+        expirePressureBuoyancy();
+        const epoch = pressureBuoyancyEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => pressureBuoyancyContext === context && epoch === pressureBuoyancyEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === pressureBuoyancyFile && pressureBuoyancyOrigins.get(image) === context &&
+            validatePressureBuoyancyDraft(record);
+        const inspect = records => {
+            if (pressureBuoyancyContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expirePressureBuoyancy();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1536 || image.naturalHeight !== 1024) { expirePressureBuoyancy(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createPressureBuoyancyEntries(context)) expirePressureBuoyancy();
+        };
+        context.error = () => { if (pressureBuoyancyContext === context) expirePressureBuoyancy(); };
+        context.observer = new MutationObserver(inspect);
+        pressureBuoyancyContext = context;
+        pressureBuoyancyOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return pressureBuoyancyContext === context;
+    }
+    function resolvePressureBuoyancyP1(trigger) {
+        const context = pressureBuoyancyContext, entry = trigger && pressureBuoyancyEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expirePressureBuoyancy(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === pressureBuoyancyId || item.file === pressureBuoyancyFile)) : [];
+        if (context !== pressureBuoyancyContext || !context.ready || context.epoch !== pressureBuoyancyEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== pressureBuoyancyId ||
+            context.diagram.file !== pressureBuoyancyFile || pressureBuoyancyOrigins.get(context.image) !== context ||
+            !validatePressureBuoyancyDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== pressureBuoyancyFile || !context.image.complete ||
+            context.image.naturalWidth !== 1536 || context.image.naturalHeight !== 1024 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isPressureBuoyancyP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issuePressureBuoyancyP1Handoff(trigger, items, mode) {
+        if (!pressureBuoyancyEnabled) return null;
+        const entry = resolvePressureBuoyancyP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPressureBuoyancyP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        pressureBuoyancyHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumePressureBuoyancyP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = pressureBuoyancyHandoffs.get(token);
+        pressureBuoyancyHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolvePressureBuoyancyP1(trigger) !== handoff.entry ||
+            !isPressureBuoyancyP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isPressureBuoyancyItem(record, item) {
+        return validatePressureBuoyancyDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginPressureBuoyancySession(trigger, items, mode) {
+        const entry = resolvePressureBuoyancyP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPressureBuoyancyP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        pressureBuoyancySession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getPressureBuoyancySession(token) {
+        const session = pressureBuoyancySession;
+        if (!session || session.token !== token) return null;
+        const entry = resolvePressureBuoyancyP1(session.trigger);
+        if (pressureBuoyancySession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isPressureBuoyancyP1Selection(entry, session.items, session.mode)) {
+            if (pressureBuoyancySession === session) clearPressureBuoyancySession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearPressureBuoyancySession(token, cancelActive = false) {
+        const session = pressureBuoyancySession;
+        if (!session || session.token !== token) return false;
+        pressureBuoyancySession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearPressureBuoyancySessionForTrigger(trigger) {
+        return Boolean(pressureBuoyancySession && pressureBuoyancySession.trigger === trigger && clearPressureBuoyancySession(pressureBuoyancySession.token));
+    }
+    function getPressureBuoyancyStopContext(trigger) {
+        return pressureBuoyancySession && pressureBuoyancySession.trigger === trigger ? getPressureBuoyancySession(pressureBuoyancySession.token) : null;
+    }
+    function capturePressureBuoyancyStopPress(button) {
+        const session = pressureBuoyancySession;
+        pressureBuoyancyStopPress = session && getPressureBuoyancySession(session.token) ? {button, session} : null;
+    }
+    function handlePressureBuoyancyStopClick(button) {
+        const press = pressureBuoyancyStopPress; pressureBuoyancyStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(pressureBuoyancySession), stopped: false};
+        if (pressureBuoyancySession !== press.session || !getPressureBuoyancySession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearPressureBuoyancySession(press.session.token, true)};
+    }
+    function requestPressureBuoyancyP1Playback(trigger, items, mode) {
+        const token = issuePressureBuoyancyP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showPressureBuoyancyP1Menu(trigger, event) {
+        if (!pressureBuoyancyEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolvePressureBuoyancyP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1536)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1024)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1536) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1024) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Pressure & Buoyancy 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); pressureBuoyancyMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (pressureBuoyancyMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolvePressureBuoyancyP1(trigger) !== entry ||
+                !isPressureBuoyancyP1Selection(entry, items, mode)) return;
+            requestPressureBuoyancyP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach((item, i) => {
+            const label = "🔊 " + (item.sourceText);
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createPressureBuoyancyEntries(context) {
+        if (!context || context !== pressureBuoyancyContext || !context.ready || context.entries.size ||
+            !validatePressureBuoyancyDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "pressure-buoyancy-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "3 / 2", pointerEvents: "none"});
+        controls.className = "pressure-buoyancy-controls";
+        controls.hidden = true;
+        const regions = [[115,132,335,230],[880,132,1245,255],[120,570,335,670],[890,570,1250,680]];
+        const panelIndexes = [0,1,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const allowed = Object.freeze(panel.items.slice());
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = appState.subjectMode !== "english" || drawMode !== "select";
+            button.className = "image-tts-image-text-hit-area pressure-buoyancy-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Pressure & Buoyancy 第 " + panel.panelId + " 格" + "朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1536*100)+"%", top: (bounds[1]/1024*100)+"%",
+                width: ((bounds[2]-bounds[0])/1536*100)+"%", height: ((bounds[3]-bounds[1])/1024*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showPressureBuoyancyP1Menu(button, event));
+            context.entries.add(button);
+            pressureBuoyancyEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 4;
+    }
     // Chemical Reactions: renderer-owned mixed-entry source.
     const chemicalReactionsFile = "images/english/chemical-reactions-basics.png";
     const chemicalReactionsId = "chemical-reactions-basics";
@@ -37482,6 +37960,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     }
 
     function renderResponse(responseRoot, question, headingText, answerHTML) {
+        expirePressureBuoyancy();
+        pressureBuoyancyEpoch++;
         expireChemicalReactions();
         chemicalReactionsEpoch++;
         expireVoltageCurrentResistance();
@@ -38381,6 +38861,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         enhanceEnglishHikingImageTTSOverlays(responseRoot);
         enhanceEnglishTelephoneImageTTSOverlays(responseRoot, "render hook");
 
+        const pressureBuoyancyMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === pressureBuoyancyId || entry.file === pressureBuoyancyFile)) : [];
+        const pressureBuoyancySpec = pressureBuoyancyMatches.length === 1 && diagrams.filter(entry => entry === pressureBuoyancyMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === pressureBuoyancyMatches[0] && entry.spec.imageData.file === pressureBuoyancyFile) : [];
+        if (pressureBuoyancySpec.length === 1) registerPressureBuoyancySource(responseRoot, diagramContainer,
+            pressureBuoyancySpec[0].image, pressureBuoyancyMatches[0]);
+
         const chemicalReactionsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === chemicalReactionsId || entry.file === chemicalReactionsFile)) : [];
         const chemicalReactionsSpec = chemicalReactionsMatches.length === 1 && diagrams.filter(entry => entry === chemicalReactionsMatches[0]).length === 1
@@ -38637,6 +39124,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         captureHumanBodyBubbleStopPress, handleHumanBodyBubbleStopClick,
         getFossilsStopContext, clearFossilsSessionForTrigger, captureFossilsStopPress, handleFossilsStopClick,
         consumeFossilsPlaybackHandoff, beginFossilsSession, getFossilsSession,
+        consumePressureBuoyancyP1Handoff, isPressureBuoyancyItem, beginPressureBuoyancySession,
+        getPressureBuoyancySession, getPressureBuoyancyStopContext, clearPressureBuoyancySessionForTrigger,
+        capturePressureBuoyancyStopPress, handlePressureBuoyancyStopClick,
         consumeChemicalReactionsP1Handoff, isChemicalReactionsItem, beginChemicalReactionsSession,
         getChemicalReactionsSession, getChemicalReactionsStopContext, clearChemicalReactionsSessionForTrigger,
         captureChemicalReactionsStopPress, handleChemicalReactionsStopClick,
@@ -43096,6 +43586,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 }
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isChemicalReactionsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isElectricityMagnetismItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -43316,7 +43807,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -43330,6 +43821,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const pressureBuoyancyAuthorization = pressureBuoyancyHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePressureBuoyancyP1Handoff(pressureBuoyancyHandoff, trigger, items) : null;
+    if (pressureBuoyancyHandoff !== null && (!pressureBuoyancyAuthorization || assetFile !== "images/english/pressure-and-buoyancy-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null)) return false;
     const chemicalReactionsAuthorization = chemicalReactionsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeChemicalReactionsP1Handoff(chemicalReactionsHandoff, trigger, items) : null;
     if (chemicalReactionsHandoff !== null && (!chemicalReactionsAuthorization || assetFile !== "images/english/chemical-reactions-basics.png" ||
@@ -43362,7 +43857,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -43494,6 +43989,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isFossilsHandoff = Boolean(fossilsAuthorization);
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
     const isNewtonHandoff = Boolean(newtonAuthorization);
+    const isPressureBuoyancyHandoff = Boolean(pressureBuoyancyAuthorization);
     const isChemicalReactionsHandoff = Boolean(chemicalReactionsAuthorization);
     const isVoltageCurrentResistanceHandoff = Boolean(voltageCurrentResistanceAuthorization);
     const isElectricityMagnetismHandoff = Boolean(electricityMagnetismAuthorization);
@@ -44207,7 +44703,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -44344,9 +44840,10 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
+                !(isPressureBuoyancyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) &&
                 !(isChemicalReactionsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isChemicalReactionsItem(record, item)) &&
                 !(isVoltageCurrentResistanceHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVoltageCurrentResistanceItem(record, item)) &&
                 !(isNewtonHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isNewtonItem(record, item)) &&
@@ -44561,6 +45058,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const pressureBuoyancyToken = isPressureBuoyancyHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginPressureBuoyancySession(trigger, itemList, pressureBuoyancyAuthorization.mode) : null;
+    if (isPressureBuoyancyHandoff && !pressureBuoyancyToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Pressure & Buoyancy 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const chemicalReactionsToken = isChemicalReactionsHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginChemicalReactionsSession(trigger, itemList, chemicalReactionsAuthorization.mode) : null;
     if (isChemicalReactionsHandoff && !chemicalReactionsToken) {
@@ -44647,7 +45152,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isReflectionRefractionHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getReflectionRefractionSession(reflectionRefractionToken))) &&
         (!isElectricityMagnetismHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getElectricityMagnetismSession(electricityMagnetismToken))) &&
         (!isVoltageCurrentResistanceHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVoltageCurrentResistanceSession(voltageCurrentResistanceToken))) &&
-        (!isChemicalReactionsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getChemicalReactionsSession(chemicalReactionsToken)));
+        (!isChemicalReactionsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getChemicalReactionsSession(chemicalReactionsToken))) &&
+        (!isPressureBuoyancyHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPressureBuoyancySession(pressureBuoyancyToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -44697,6 +45203,13 @@ function speakEnglishImageTTSImageTextSequence(
         }
         trigger._englishImageTTSImageTextActivePanel = itemPanel;
         trigger._englishImageTTSImageTextActiveItem = item;
+        if (isPressureBuoyancyHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Pressure & Buoyancy：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
         if (isChemicalReactionsHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
@@ -45119,7 +45632,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -48748,6 +49261,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePressureBuoyancyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureChemicalReactionsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVoltageCurrentResistanceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureElectricityMagnetismStopPress(floatingStopButton);
@@ -48781,6 +49295,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFossilsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePressureBuoyancyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureChemicalReactionsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVoltageCurrentResistanceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureElectricityMagnetismStopPress(floatingStopButton);
@@ -48889,6 +49404,11 @@ function initializeEnglishTTS() {
             const automobile = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAutomobileStopClick(floatingStopButton);
             if (automobile.handled) {
                 if (automobile.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const pressureBuoyancy = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handlePressureBuoyancyStopClick(floatingStopButton);
+            if (pressureBuoyancy.handled) {
+                if (pressureBuoyancy.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const chemicalReactions = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleChemicalReactionsStopClick(floatingStopButton);

@@ -1,4 +1,168 @@
 const imageTTSData = {
+    // Pressure & Buoyancy: four trusted image entries.
+    "images/english/pressure-and-buoyancy-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "Pressure",
+                                    "Pressure",
+                                    true
+                        ],
+                        [
+                                    "Pressure is the force acting on an area.",
+                                    "Pressure is the force acting on an area.",
+                                    true
+                        ],
+                        [
+                                    "Pressure = Force / Area",
+                                    "Pressure equals force divided by area.",
+                                    true
+                        ],
+                        [
+                                    "Pa",
+                                    "pascals",
+                                    true
+                        ],
+                        [
+                                    "Force",
+                                    "Force",
+                                    true
+                        ],
+                        [
+                                    "N",
+                                    "newtons",
+                                    true
+                        ],
+                        [
+                                    "Area",
+                                    "Area",
+                                    true
+                        ],
+                        [
+                                    "m²",
+                                    "square metres",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Pressure in Liquids",
+                                    "Pressure in Liquids",
+                                    true
+                        ],
+                        [
+                                    "The pressure in a liquid increases the deeper you go.",
+                                    "The pressure in a liquid increases the deeper you go.",
+                                    true
+                        ],
+                        [
+                                    "Shallow water",
+                                    "Shallow water",
+                                    true
+                        ],
+                        [
+                                    "lower pressure",
+                                    "lower pressure",
+                                    true
+                        ],
+                        [
+                                    "Deeper water",
+                                    "Deeper water",
+                                    true
+                        ],
+                        [
+                                    "higher pressure",
+                                    "higher pressure",
+                                    true
+                        ],
+                        [
+                                    "Even deeper",
+                                    "Even deeper",
+                                    true
+                        ],
+                        [
+                                    "even higher pressure",
+                                    "even higher pressure",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Buoyancy",
+                                    "Buoyancy",
+                                    true
+                        ],
+                        [
+                                    "A liquid pushes upward on an object.",
+                                    "A liquid pushes upward on an object.",
+                                    true
+                        ],
+                        [
+                                    "Buoyancy is an upward force caused by the liquid.",
+                                    "Buoyancy is an upward force caused by the liquid.",
+                                    true
+                        ],
+                        [
+                                    "It helps objects float.",
+                                    "It helps objects float.",
+                                    true
+                        ],
+                        [
+                                    "Buoyant force",
+                                    "Buoyant force",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Floating or Sinking",
+                                    "Floating or Sinking",
+                                    true
+                        ],
+                        [
+                                    "An object floats or sinks depending on its density and the buoyant force.",
+                                    "An object floats or sinks depending on its density and the buoyant force.",
+                                    true
+                        ],
+                        [
+                                    "Float",
+                                    "Float",
+                                    true
+                        ],
+                        [
+                                    "Less dense than water",
+                                    "Less dense than water",
+                                    true
+                        ],
+                        [
+                                    "Neutral",
+                                    "Neutral",
+                                    true
+                        ],
+                        [
+                                    "Same density as water",
+                                    "Same density as water",
+                                    true
+                        ],
+                        [
+                                    "Sink",
+                                    "Sink",
+                                    true
+                        ],
+                        [
+                                    "More dense than water",
+                                    "More dense than water",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return { imageId: "pressure-and-buoyancy-basics", assetFile: "images/english/pressure-and-buoyancy-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified", coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1536, height: 1024},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText, ttsText, includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1, sourceText, ttsText, includeInGroup}))})) };
+    })(),
     // Chemical Reactions: four trusted image entries.
     "images/english/chemical-reactions-basics.png": (() => {
         const panels = [
