@@ -1,4 +1,113 @@
 const imageTTSData = {
+    // Temperature & Heat: trusted image-text entries.
+    "images/english/temperature-and-heat-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "Temperature",
+                                    "Temperature",
+                                    true
+                        ],
+                        [
+                                    "Temperature tells us how hot or cold something is.",
+                                    "Temperature tells us how hot or cold something is.",
+                                    true
+                        ],
+                        [
+                                    "This water is cold.",
+                                    "This water is cold.",
+                                    true
+                        ],
+                        [
+                                    "This water is hot.",
+                                    "This water is hot.",
+                                    true
+                        ],
+                        [
+                                    "cold",
+                                    "cold",
+                                    false
+                        ],
+                        [
+                                    "hot",
+                                    "hot",
+                                    false
+                        ],
+                        [
+                                    "°C",
+                                    "degrees Celsius",
+                                    false
+                        ]
+            ],
+            [
+                        [
+                                    "Heat",
+                                    "Heat",
+                                    true
+                        ],
+                        [
+                                    "Heat moves from hot to cold.",
+                                    "Heat moves from hot to cold.",
+                                    true
+                        ],
+                        [
+                                    "Heat moves from the hotter object to the cooler object.",
+                                    "Heat moves from the hotter object to the cooler object.",
+                                    true
+                        ],
+                        [
+                                    "hot",
+                                    "hot",
+                                    false
+                        ],
+                        [
+                                    "cold",
+                                    "cold",
+                                    false
+                        ]
+            ],
+            [
+                        [
+                                    "Heat Transfer",
+                                    "Heat Transfer",
+                                    true
+                        ],
+                        [
+                                    "Heat can move from one object to another.",
+                                    "Heat can move from one object to another.",
+                                    true
+                        ],
+                        [
+                                    "The metal spoon becomes hot.",
+                                    "The metal spoon becomes hot.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Everyday Example",
+                                    "Everyday Example",
+                                    true
+                        ],
+                        [
+                                    "Heat can make ice melt.",
+                                    "Heat can make ice melt.",
+                                    true
+                        ],
+                        [
+                                    "The Sun gives heat to the ice, and the ice melts.",
+                                    "The Sun gives heat to the ice, and the ice melts.",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return { imageId: "temperature-and-heat-basics", assetFile: "images/english/temperature-and-heat-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified", coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1448, height: 1086},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText, ttsText, includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1, sourceText, ttsText, includeInGroup}))})) };
+    })(),
     // Pressure & Buoyancy: four trusted image entries.
     "images/english/pressure-and-buoyancy-basics.png": (() => {
         const panels = [
