@@ -1,4 +1,45 @@
 const imageTTSData = {
+    // Agriculture & Food Science: trusted image-text entries.
+    "images/english/agriculture-and-food-science-basics.png": (() => {
+        const panels = [
+            [
+                        "Growing Food",
+                        "Farmers grow crops in fields.",
+                        "corn",
+                        "rice",
+                        "vegetables"
+            ],
+            [
+                        "Raising Animals",
+                        "Farmers raise animals for food.",
+                        "pig",
+                        "chicken"
+            ],
+            [
+                        "From Farm to Table",
+                        "Food goes through many steps before we eat it.",
+                        "Harvest crops",
+                        "Process food",
+                        "Pack food",
+                        "RICE",
+                        "Enjoy healthy food"
+            ],
+            [
+                        "Healthy and Sustainable Food",
+                        "We can choose healthy food and support sustainable farming.",
+                        "grow food sustainably",
+                        "eat healthy food",
+                        "protect the environment"
+            ]
+];
+        let nextId = 1;
+        return {imageId: "agriculture-and-food-science-basics", assetFile: "images/english/agriculture-and-food-science-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map((text, i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText: text, ttsText: text, includeInGroup: true}))}))};
+    })(),
     // Heat Transfer: trusted mixed image-text entries.
     "images/english/heat-transfer-basics.png": (() => {
         const panels = [
