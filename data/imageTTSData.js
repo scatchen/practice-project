@@ -1,4 +1,21 @@
 const imageTTSData = {
+    // Heat Transfer: trusted mixed image-text entries.
+    "images/english/heat-transfer-basics.png": (() => {
+        const panels = [
+            ["Conduction", "Heat moves through a material from a hotter place to a cooler place.", "hotter", "metal spoon", "cooler"],
+            ["Convection", "Warm fluid rises and cool fluid sinks.", "warm water rises", "cool water sinks"],
+            ["Radiation", "Heat can travel through space as electromagnetic waves.", "heat from the Sun"],
+            ["Three Ways to Transfer Heat", "Heat can be transferred in three ways.", "Conduction", "through materials", "Convection", "in moving fluids", "Radiation", "as electromagnetic waves"]
+        ];
+        let nextId = 1;
+        return {imageId: "heat-transfer-basics", assetFile: "images/english/heat-transfer-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested",
+            sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map((text, i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText: text, ttsText: text, includeInGroup: true}))}))};
+    })(),
     // Temperature & Heat: trusted image-text entries.
     "images/english/temperature-and-heat-basics.png": (() => {
         const panels = [
