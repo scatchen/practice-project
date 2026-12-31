@@ -5707,6 +5707,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/artificial-intelligence-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getArtificialIntelligenceStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Artificial Intelligence 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/biotechnology-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7088,6 +7119,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const artificialIntelligenceSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getArtificialIntelligenceStopContext(imageTextTrigger);
+            if (artificialIntelligenceSessionCheck && artificialIntelligenceSessionCheck.trigger === imageTextTrigger &&
+                artificialIntelligenceSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const biotechnologySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(imageTextTrigger);
             if (biotechnologySessionCheck && biotechnologySessionCheck.trigger === imageTextTrigger &&
                 biotechnologySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -7614,6 +7651,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearHeatTransferSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearArtificialIntelligenceSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBiotechnologySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAgricultureFoodSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearTemperatureHeatSessionForTrigger(sequenceTrigger);
@@ -12780,6 +12818,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 
 function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isArtificialIntelligenceItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return true;
@@ -34812,6 +34851,388 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 4;
     }
+    // ArtificialIntelligence: renderer-owned mixed-entry source.
+    const artificialIntelligenceFile = "images/english/artificial-intelligence-basics.png";
+    const artificialIntelligenceId = "artificial-intelligence-basics";
+    const artificialIntelligenceEnabled = true;
+    let artificialIntelligenceContext = null, artificialIntelligenceEpoch = 0;
+    const artificialIntelligenceOrigins = new WeakMap();
+    const artificialIntelligenceEntries = new WeakMap(), artificialIntelligenceHandoffs = new WeakMap();
+    let artificialIntelligenceMenuIdentity = null, artificialIntelligenceSession = null, artificialIntelligenceStopPress = null;
+    function validateArtificialIntelligenceDraft(record) {
+        const expected = [
+            [
+                        [
+                                    "What is AI?",
+                                    "What is A I?",
+                                    true
+                        ],
+                        [
+                                    "Artificial Intelligence",
+                                    "Artificial Intelligence",
+                                    true
+                        ],
+                        [
+                                    "AI can\nlearn,\nunderstand\nand help\npeople.",
+                                    "A I can learn, understand and help people.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "How AI is used?",
+                                    "How A I is used?",
+                                    true
+                        ],
+                        [
+                                    "Hello!",
+                                    "Hello!",
+                                    true
+                        ],
+                        [
+                                    "Language translation",
+                                    "Language translation",
+                                    true
+                        ],
+                        [
+                                    "Homework help",
+                                    "Homework help",
+                                    true
+                        ],
+                        [
+                                    "Self-driving cars",
+                                    "Self-driving cars",
+                                    true
+                        ],
+                        [
+                                    "Helping people",
+                                    "Helping people",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "AI in everyday life",
+                                    "A I in everyday life",
+                                    true
+                        ],
+                        [
+                                    "Smartphones",
+                                    "Smartphones",
+                                    true
+                        ],
+                        [
+                                    "Smart speakers",
+                                    "Smart speakers",
+                                    true
+                        ],
+                        [
+                                    "Recommend\nmovies and music",
+                                    "Recommend movies and music",
+                                    true
+                        ],
+                        [
+                                    "AI is\nall around\nus!",
+                                    "A I is all around us!",
+                                    true
+                        ],
+                        [
+                                    "Maps and navigation",
+                                    "Maps and navigation",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "A better future with AI",
+                                    "A better future with A I",
+                                    true
+                        ],
+                        [
+                                    "A cleaner\nenvironment",
+                                    "A cleaner environment",
+                                    true
+                        ],
+                        [
+                                    "Better\nhealth care",
+                                    "Better health care",
+                                    true
+                        ]
+            ]
+];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[artificialIntelligenceFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== artificialIntelligenceId || record.assetFile !== artificialIntelligenceFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1254 ||
+            record.sourceImageDimensions.height !== 1254 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === artificialIntelligenceFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === artificialIntelligenceId || imageTTSData[k].assetFile === artificialIntelligenceFile));
+        if (identities.length !== 1 || identities[0] !== artificialIntelligenceFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[1] && item.includeInGroup === text[2];
+                });
+        });
+    }
+    function expireArtificialIntelligence() {
+        const context = artificialIntelligenceContext;
+        if (!context) return;
+        if (artificialIntelligenceSession && artificialIntelligenceSession.context === context)
+            clearArtificialIntelligenceSession(artificialIntelligenceSession.token, true);
+        artificialIntelligenceContext = null;
+        artificialIntelligenceOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            artificialIntelligenceEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerArtificialIntelligenceSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === artificialIntelligenceId || item.file === artificialIntelligenceFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[artificialIntelligenceFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== artificialIntelligenceId ||
+            diagram.file !== artificialIntelligenceFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== artificialIntelligenceFile ||
+            !validateArtificialIntelligenceDraft(record)) return false;
+        expireArtificialIntelligence();
+        const epoch = artificialIntelligenceEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => artificialIntelligenceContext === context && epoch === artificialIntelligenceEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === artificialIntelligenceFile && artificialIntelligenceOrigins.get(image) === context &&
+            validateArtificialIntelligenceDraft(record);
+        const inspect = records => {
+            if (artificialIntelligenceContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireArtificialIntelligence();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireArtificialIntelligence(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createArtificialIntelligenceEntries(context)) expireArtificialIntelligence();
+        };
+        context.error = () => { if (artificialIntelligenceContext === context) expireArtificialIntelligence(); };
+        context.observer = new MutationObserver(inspect);
+        artificialIntelligenceContext = context;
+        artificialIntelligenceOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return artificialIntelligenceContext === context;
+    }
+    function resolveArtificialIntelligenceP1(trigger) {
+        const context = artificialIntelligenceContext, entry = trigger && artificialIntelligenceEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireArtificialIntelligence(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === artificialIntelligenceId || item.file === artificialIntelligenceFile)) : [];
+        if (context !== artificialIntelligenceContext || !context.ready || context.epoch !== artificialIntelligenceEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== artificialIntelligenceId ||
+            context.diagram.file !== artificialIntelligenceFile || artificialIntelligenceOrigins.get(context.image) !== context ||
+            !validateArtificialIntelligenceDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== artificialIntelligenceFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isArtificialIntelligenceP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueArtificialIntelligenceP1Handoff(trigger, items, mode) {
+        if (!artificialIntelligenceEnabled) return null;
+        const entry = resolveArtificialIntelligenceP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isArtificialIntelligenceP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        artificialIntelligenceHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeArtificialIntelligenceP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = artificialIntelligenceHandoffs.get(token);
+        artificialIntelligenceHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveArtificialIntelligenceP1(trigger) !== handoff.entry ||
+            !isArtificialIntelligenceP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isArtificialIntelligenceItem(record, item) {
+        return validateArtificialIntelligenceDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginArtificialIntelligenceSession(trigger, items, mode) {
+        const entry = resolveArtificialIntelligenceP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isArtificialIntelligenceP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        artificialIntelligenceSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getArtificialIntelligenceSession(token) {
+        const session = artificialIntelligenceSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveArtificialIntelligenceP1(session.trigger);
+        if (artificialIntelligenceSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isArtificialIntelligenceP1Selection(entry, session.items, session.mode)) {
+            if (artificialIntelligenceSession === session) clearArtificialIntelligenceSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearArtificialIntelligenceSession(token, cancelActive = false) {
+        const session = artificialIntelligenceSession;
+        if (!session || session.token !== token) return false;
+        artificialIntelligenceSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearArtificialIntelligenceSessionForTrigger(trigger) {
+        return Boolean(artificialIntelligenceSession && artificialIntelligenceSession.trigger === trigger && clearArtificialIntelligenceSession(artificialIntelligenceSession.token));
+    }
+    function getArtificialIntelligenceStopContext(trigger) {
+        return artificialIntelligenceSession && artificialIntelligenceSession.trigger === trigger ? getArtificialIntelligenceSession(artificialIntelligenceSession.token) : null;
+    }
+    function captureArtificialIntelligenceStopPress(button) {
+        const session = artificialIntelligenceSession;
+        artificialIntelligenceStopPress = session && getArtificialIntelligenceSession(session.token) ? {button, session} : null;
+    }
+    function handleArtificialIntelligenceStopClick(button) {
+        const press = artificialIntelligenceStopPress; artificialIntelligenceStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(artificialIntelligenceSession), stopped: false};
+        if (artificialIntelligenceSession !== press.session || !getArtificialIntelligenceSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearArtificialIntelligenceSession(press.session.token, true)};
+    }
+    function requestArtificialIntelligenceP1Playback(trigger, items, mode) {
+        const token = issueArtificialIntelligenceP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showArtificialIntelligenceP1Menu(trigger, event) {
+        if (!artificialIntelligenceEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveArtificialIntelligenceP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Artificial Intelligence 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); artificialIntelligenceMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (artificialIntelligenceMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveArtificialIntelligenceP1(trigger) !== entry ||
+                !isArtificialIntelligenceP1Selection(entry, items, mode)) return;
+            requestArtificialIntelligenceP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach((item, i) => {
+            const label = "🔊 " + (item.sourceText);
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createArtificialIntelligenceEntries(context) {
+        if (!context || context !== artificialIntelligenceContext || !context.ready || context.entries.size ||
+            !validateArtificialIntelligenceDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "artificial-intelligence-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1 / 1", pointerEvents: "none"});
+        controls.className = "artificial-intelligence-controls";
+        controls.hidden = true;
+        const regions = [[35,15,550,135],[390,165,560,335],[670,13,1210,101],[800,112,925,192],[25,647,605,735],[205,920,380,1052],[650,647,1235,735]];
+        const panelIndexes = [0,0,1,1,2,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const itemIndexes = [[0,1,2],[2],[0,1,2,3,4,5],[1],[0,1,2,3,4,5],[4],[0,1,2]][p];
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area artificial-intelligence-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Artificial Intelligence 第 " + panel.panelId + " 格" + "朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showArtificialIntelligenceP1Menu(button, event));
+            context.entries.add(button);
+            artificialIntelligenceEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 7;
+    }
     // Biotechnology: renderer-owned mixed-entry source.
     const biotechnologyFile = "images/english/biotechnology-basics.png";
     const biotechnologyId = "biotechnology-basics";
@@ -39686,6 +40107,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     function renderResponse(responseRoot, question, headingText, answerHTML) {
         expireHeatTransfer();
         heatTransferEpoch++;
+        expireArtificialIntelligence();
+        artificialIntelligenceEpoch++;
         expireBiotechnology();
         biotechnologyEpoch++;
         expireAgricultureFood();
@@ -40600,6 +41023,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (heatTransferSpec.length === 1) registerHeatTransferSource(responseRoot, diagramContainer,
             heatTransferSpec[0].image, heatTransferMatches[0]);
 
+        const artificialIntelligenceMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === artificialIntelligenceId || entry.file === artificialIntelligenceFile)) : [];
+        const artificialIntelligenceSpec = artificialIntelligenceMatches.length === 1 && diagrams.filter(entry => entry === artificialIntelligenceMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === artificialIntelligenceMatches[0] && entry.spec.imageData.file === artificialIntelligenceFile) : [];
+        if (artificialIntelligenceSpec.length === 1) registerArtificialIntelligenceSource(responseRoot, diagramContainer,
+            artificialIntelligenceSpec[0].image, artificialIntelligenceMatches[0]);
+
         const biotechnologyMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === biotechnologyId || entry.file === biotechnologyFile)) : [];
         const biotechnologySpec = biotechnologyMatches.length === 1 && diagrams.filter(entry => entry === biotechnologyMatches[0]).length === 1
@@ -40887,6 +41317,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeHeatTransferP1Handoff, isHeatTransferItem, beginHeatTransferSession,
         getHeatTransferSession, getHeatTransferStopContext, clearHeatTransferSessionForTrigger,
         captureHeatTransferStopPress, handleHeatTransferStopClick,
+        consumeArtificialIntelligenceP1Handoff, isArtificialIntelligenceItem, beginArtificialIntelligenceSession,
+        getArtificialIntelligenceSession, getArtificialIntelligenceStopContext, clearArtificialIntelligenceSessionForTrigger,
+        captureArtificialIntelligenceStopPress, handleArtificialIntelligenceStopClick,
         consumeBiotechnologyP1Handoff, isBiotechnologyItem, beginBiotechnologySession,
         getBiotechnologySession, getBiotechnologyStopContext, clearBiotechnologySessionForTrigger,
         captureBiotechnologyStopPress, handleBiotechnologyStopClick,
@@ -45359,6 +45792,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isArtificialIntelligenceItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -45583,7 +46017,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -45597,6 +46031,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const artificialIntelligenceAuthorization = artificialIntelligenceHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeArtificialIntelligenceP1Handoff(artificialIntelligenceHandoff, trigger, items) : null;
+    if (artificialIntelligenceHandoff !== null && (!artificialIntelligenceAuthorization || assetFile !== "images/english/artificial-intelligence-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null)) return false;
     const biotechnologyAuthorization = biotechnologyHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeBiotechnologyP1Handoff(biotechnologyHandoff, trigger, items) : null;
     if (biotechnologyHandoff !== null && (!biotechnologyAuthorization || assetFile !== "images/english/biotechnology-basics.png" ||
@@ -45649,7 +46087,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -45782,6 +46220,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
     const isNewtonHandoff = Boolean(newtonAuthorization);
     const isHeatTransferHandoff = Boolean(heatTransferAuthorization);
+    const isArtificialIntelligenceHandoff = Boolean(artificialIntelligenceAuthorization);
     const isBiotechnologyHandoff = Boolean(biotechnologyAuthorization);
     const isAgricultureFoodHandoff = Boolean(agricultureFoodAuthorization);
     const isTemperatureHeatHandoff = Boolean(temperatureHeatAuthorization);
@@ -46499,7 +46938,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -46636,10 +47075,11 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
+                !(isArtificialIntelligenceHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isArtificialIntelligenceItem(record, item)) &&
                 !(isBiotechnologyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) &&
                 !(isAgricultureFoodHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) &&
                 !(isTemperatureHeatHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) &&
@@ -46866,6 +47306,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const artificialIntelligenceToken = isArtificialIntelligenceHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginArtificialIntelligenceSession(trigger, itemList, artificialIntelligenceAuthorization.mode) : null;
+    if (isArtificialIntelligenceHandoff && !artificialIntelligenceToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Artificial Intelligence 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const biotechnologyToken = isBiotechnologyHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginBiotechnologySession(trigger, itemList, biotechnologyAuthorization.mode) : null;
     if (isBiotechnologyHandoff && !biotechnologyToken) {
@@ -46989,7 +47437,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isTemperatureHeatHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getTemperatureHeatSession(temperatureHeatToken))) &&
         (!isHeatTransferHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHeatTransferSession(heatTransferToken))) &&
         (!isAgricultureFoodHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAgricultureFoodSession(agricultureFoodToken))) &&
-        (!isBiotechnologyHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologySession(biotechnologyToken)));
+        (!isBiotechnologyHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologySession(biotechnologyToken))) &&
+        (!isArtificialIntelligenceHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getArtificialIntelligenceSession(artificialIntelligenceToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -47043,6 +47492,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Heat Transfer：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isArtificialIntelligenceHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Artificial Intelligence：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -47496,7 +47952,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -51126,6 +51582,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHeatTransferStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureArtificialIntelligenceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAgricultureFoodStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTemperatureHeatStopPress(floatingStopButton);
@@ -51164,6 +51621,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHeatTransferStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureArtificialIntelligenceStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAgricultureFoodStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTemperatureHeatStopPress(floatingStopButton);
@@ -51281,6 +51739,11 @@ function initializeEnglishTTS() {
             const heatTransfer = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleHeatTransferStopClick(floatingStopButton);
             if (heatTransfer.handled) {
                 if (heatTransfer.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const artificialIntelligence = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleArtificialIntelligenceStopClick(floatingStopButton);
+            if (artificialIntelligence.handled) {
+                if (artificialIntelligence.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const biotechnology = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleBiotechnologyStopClick(floatingStopButton);

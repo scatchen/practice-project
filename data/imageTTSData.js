@@ -1,4 +1,114 @@
 const imageTTSData = {
+    // Artificial Intelligence: verified image-text entries.
+    "images/english/artificial-intelligence-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "What is AI?",
+                                    "What is A I?",
+                                    true
+                        ],
+                        [
+                                    "Artificial Intelligence",
+                                    "Artificial Intelligence",
+                                    true
+                        ],
+                        [
+                                    "AI can\nlearn,\nunderstand\nand help\npeople.",
+                                    "A I can learn, understand and help people.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "How AI is used?",
+                                    "How A I is used?",
+                                    true
+                        ],
+                        [
+                                    "Hello!",
+                                    "Hello!",
+                                    true
+                        ],
+                        [
+                                    "Language translation",
+                                    "Language translation",
+                                    true
+                        ],
+                        [
+                                    "Homework help",
+                                    "Homework help",
+                                    true
+                        ],
+                        [
+                                    "Self-driving cars",
+                                    "Self-driving cars",
+                                    true
+                        ],
+                        [
+                                    "Helping people",
+                                    "Helping people",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "AI in everyday life",
+                                    "A I in everyday life",
+                                    true
+                        ],
+                        [
+                                    "Smartphones",
+                                    "Smartphones",
+                                    true
+                        ],
+                        [
+                                    "Smart speakers",
+                                    "Smart speakers",
+                                    true
+                        ],
+                        [
+                                    "Recommend\nmovies and music",
+                                    "Recommend movies and music",
+                                    true
+                        ],
+                        [
+                                    "AI is\nall around\nus!",
+                                    "A I is all around us!",
+                                    true
+                        ],
+                        [
+                                    "Maps and navigation",
+                                    "Maps and navigation",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "A better future with AI",
+                                    "A better future with A I",
+                                    true
+                        ],
+                        [
+                                    "A cleaner\nenvironment",
+                                    "A cleaner environment",
+                                    true
+                        ],
+                        [
+                                    "Better\nhealth care",
+                                    "Better health care",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "artificial-intelligence-basics", assetFile: "images/english/artificial-intelligence-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Biotechnology: trusted grouped image-text entries.
     "images/english/biotechnology-basics.png": (() => {
         const panels = [
