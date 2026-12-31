@@ -1,4 +1,69 @@
 const imageTTSData = {
+    // Discoveries and Innovation: trusted image-text entries.
+    "images/english/scientific-discoveries-and-innovation-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "1. New ideas from curiosity",
+                                    "1. New ideas from curiosity",
+                                    true
+                        ],
+                        [
+                                    "I wonder\nwhy?",
+                                    "I wonder why?",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "2. Important discoveries",
+                                    "2. Important discoveries",
+                                    true
+                        ],
+                        [
+                                    "Electric\nLight Bulb",
+                                    "Electric Light Bulb",
+                                    true
+                        ],
+                        [
+                                    "Thomas\nEdison",
+                                    "Thomas Edison",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "3. Discoveries help people’s lives",
+                                    "3. Discoveries help people’s lives",
+                                    true
+                        ],
+                        [
+                                    "Vaccines\nhelp keep\nus healthy.",
+                                    "Vaccines help keep us healthy.",
+                                    true
+                        ],
+                        [
+                                    "Medicine\ncan save\nlives.",
+                                    "Medicine can save lives.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "4. More discoveries for a better future",
+                                    "4. More discoveries for a better future",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "scientific-discoveries-and-innovation-basics", assetFile: "images/english/scientific-discoveries-and-innovation-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1402, height: 1122},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Scientific Discoveries: trusted image-text entries.
     "images/english/scientific-discoveries-basics.png": (() => {
         const panels = [
