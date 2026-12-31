@@ -1,4 +1,119 @@
 const imageTTSData = {
+    // Experiments and Observation: trusted image-text entries.
+    "images/english/experiments-and-observation-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "1. Observe",
+                                    "1. Observe",
+                                    true
+                        ],
+                        [
+                                    "Look closely and ask questions.",
+                                    "Look closely and ask questions.",
+                                    true
+                        ],
+                        [
+                                    "What\nwill happen\nif I give it\nwater?",
+                                    "What will happen if I give it water?",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "2. Experiment",
+                                    "2. Experiment",
+                                    true
+                        ],
+                        [
+                                    "Change one thing and test it.",
+                                    "Change one thing and test it.",
+                                    true
+                        ],
+                        [
+                                    "Give water\nevery day.",
+                                    "Give water every day.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "3. Observe and Record",
+                                    "3. Observe and Record",
+                                    true
+                        ],
+                        [
+                                    "Look for changes and write them down.",
+                                    "Look for changes and write them down.",
+                                    true
+                        ],
+                        [
+                                    "Day 1",
+                                    "Day 1",
+                                    true
+                        ],
+                        [
+                                    "Day 3",
+                                    "Day 3",
+                                    true
+                        ],
+                        [
+                                    "Day 7",
+                                    "Day 7",
+                                    true
+                        ],
+                        [
+                                    "Day 14",
+                                    "Day 14",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "4. Conclusion",
+                                    "4. Conclusion",
+                                    true
+                        ],
+                        [
+                                    "Compare results and find the answer.",
+                                    "Compare results and find the answer.",
+                                    true
+                        ],
+                        [
+                                    "Results:",
+                                    "Results:",
+                                    true
+                        ],
+                        [
+                                    "It grew!",
+                                    "It grew!",
+                                    true
+                        ],
+                        [
+                                    "Leaves are bigger.",
+                                    "Leaves are bigger.",
+                                    true
+                        ],
+                        [
+                                    "Water helps\nplants grow.",
+                                    "Water helps plants grow.",
+                                    true
+                        ],
+                        [
+                                    "Water\nhelps plants\ngrow!",
+                                    "Water helps plants grow!",
+                                    false
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "experiments-and-observation-basics", assetFile: "images/english/experiments-and-observation-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1402, height: 1122},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Robotics: trusted mixed image-text entries.
     "images/english/robotics-basics.png": (() => {
         const panels = [
