@@ -1,4 +1,124 @@
 const imageTTSData = {
+    // Biotechnology: trusted grouped image-text entries.
+    "images/english/biotechnology-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "What is biotechnology?",
+                                    "What is biotechnology?",
+                                    true
+                        ],
+                        [
+                                    "Using living things to make\nour lives better.",
+                                    "Using living things to make our lives better.",
+                                    true
+                        ],
+                        [
+                                    "plants",
+                                    "plants",
+                                    true
+                        ],
+                        [
+                                    "animals",
+                                    "animals",
+                                    true
+                        ],
+                        [
+                                    "microorganisms",
+                                    "microorganisms",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Examples of biotechnology",
+                                    "Examples of biotechnology",
+                                    true
+                        ],
+                        [
+                                    "Vaccine",
+                                    "Vaccine",
+                                    false
+                        ],
+                        [
+                                    "Vaccines\nhelp prevent\ndiseases.",
+                                    "Vaccines help prevent diseases.",
+                                    true
+                        ],
+                        [
+                                    "Genetically modified\ncrops (GMOs)\ngrow better food.",
+                                    "Genetically modified crops, G M O's, grow better food.",
+                                    true
+                        ],
+                        [
+                                    "Medicine",
+                                    "Medicine",
+                                    false
+                        ],
+                        [
+                                    "New medicines\ntreat diseases\nand improve health.",
+                                    "New medicines treat diseases and improve health.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "How does it work?",
+                                    "How does it work?",
+                                    true
+                        ],
+                        [
+                                    "Genes\nare like\ninstructions\nin living things.",
+                                    "Genes are like instructions in living things.",
+                                    true
+                        ],
+                        [
+                                    "Scientists\ncan study, change\nor use genes.",
+                                    "Scientists can study, change or use genes.",
+                                    true
+                        ],
+                        [
+                                    "Create useful results\nsuch as better crops,\nmedicines or cleaner\nenvironments.",
+                                    "Create useful results such as better crops, medicines or cleaner environments.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "A brighter future",
+                                    "A brighter future",
+                                    true
+                        ],
+                        [
+                                    "Healthier people",
+                                    "Healthier people",
+                                    true
+                        ],
+                        [
+                                    "More and better food",
+                                    "More and better food",
+                                    true
+                        ],
+                        [
+                                    "A cleaner environment",
+                                    "A cleaner environment",
+                                    true
+                        ],
+                        [
+                                    "A more sustainable world",
+                                    "A more sustainable world",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "biotechnology-basics", assetFile: "images/english/biotechnology-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1536, height: 1024},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Agriculture & Food Science: trusted image-text entries.
     "images/english/agriculture-and-food-science-basics.png": (() => {
         const panels = [

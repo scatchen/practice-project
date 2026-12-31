@@ -5707,6 +5707,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/biotechnology-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Biotechnology 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/agriculture-and-food-science-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAgricultureFoodStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7057,6 +7088,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const biotechnologySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(imageTextTrigger);
+            if (biotechnologySessionCheck && biotechnologySessionCheck.trigger === imageTextTrigger &&
+                biotechnologySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const agricultureFoodSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAgricultureFoodStopContext(imageTextTrigger);
             if (agricultureFoodSessionCheck && agricultureFoodSessionCheck.trigger === imageTextTrigger &&
                 agricultureFoodSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -7577,6 +7614,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicV3SessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearNewtonSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearHeatTransferSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBiotechnologySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAgricultureFoodSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearTemperatureHeatSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPressureBuoyancySessionForTrigger(sequenceTrigger);
@@ -12742,6 +12780,7 @@ function getEnglishWaterCycleImageTextSpeechSegments(record, item) {
 
 function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) return true;
@@ -34773,6 +34812,398 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 4;
     }
+    // Biotechnology: renderer-owned mixed-entry source.
+    const biotechnologyFile = "images/english/biotechnology-basics.png";
+    const biotechnologyId = "biotechnology-basics";
+    const biotechnologyEnabled = true;
+    let biotechnologyContext = null, biotechnologyEpoch = 0;
+    const biotechnologyOrigins = new WeakMap();
+    const biotechnologyEntries = new WeakMap(), biotechnologyHandoffs = new WeakMap();
+    let biotechnologyMenuIdentity = null, biotechnologySession = null, biotechnologyStopPress = null;
+    function validateBiotechnologyDraft(record) {
+        const expected = [
+            [
+                        [
+                                    "What is biotechnology?",
+                                    "What is biotechnology?",
+                                    true
+                        ],
+                        [
+                                    "Using living things to make\nour lives better.",
+                                    "Using living things to make our lives better.",
+                                    true
+                        ],
+                        [
+                                    "plants",
+                                    "plants",
+                                    true
+                        ],
+                        [
+                                    "animals",
+                                    "animals",
+                                    true
+                        ],
+                        [
+                                    "microorganisms",
+                                    "microorganisms",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Examples of biotechnology",
+                                    "Examples of biotechnology",
+                                    true
+                        ],
+                        [
+                                    "Vaccine",
+                                    "Vaccine",
+                                    false
+                        ],
+                        [
+                                    "Vaccines\nhelp prevent\ndiseases.",
+                                    "Vaccines help prevent diseases.",
+                                    true
+                        ],
+                        [
+                                    "Genetically modified\ncrops (GMOs)\ngrow better food.",
+                                    "Genetically modified crops, G M O's, grow better food.",
+                                    true
+                        ],
+                        [
+                                    "Medicine",
+                                    "Medicine",
+                                    false
+                        ],
+                        [
+                                    "New medicines\ntreat diseases\nand improve health.",
+                                    "New medicines treat diseases and improve health.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "How does it work?",
+                                    "How does it work?",
+                                    true
+                        ],
+                        [
+                                    "Genes\nare like\ninstructions\nin living things.",
+                                    "Genes are like instructions in living things.",
+                                    true
+                        ],
+                        [
+                                    "Scientists\ncan study, change\nor use genes.",
+                                    "Scientists can study, change or use genes.",
+                                    true
+                        ],
+                        [
+                                    "Create useful results\nsuch as better crops,\nmedicines or cleaner\nenvironments.",
+                                    "Create useful results such as better crops, medicines or cleaner environments.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "A brighter future",
+                                    "A brighter future",
+                                    true
+                        ],
+                        [
+                                    "Healthier people",
+                                    "Healthier people",
+                                    true
+                        ],
+                        [
+                                    "More and better food",
+                                    "More and better food",
+                                    true
+                        ],
+                        [
+                                    "A cleaner environment",
+                                    "A cleaner environment",
+                                    true
+                        ],
+                        [
+                                    "A more sustainable world",
+                                    "A more sustainable world",
+                                    true
+                        ]
+            ]
+];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[biotechnologyFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== biotechnologyId || record.assetFile !== biotechnologyFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1536 ||
+            record.sourceImageDimensions.height !== 1024 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === biotechnologyFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === biotechnologyId || imageTTSData[k].assetFile === biotechnologyFile));
+        if (identities.length !== 1 || identities[0] !== biotechnologyFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[1] && item.includeInGroup === text[2];
+                });
+        });
+    }
+    function expireBiotechnology() {
+        const context = biotechnologyContext;
+        if (!context) return;
+        if (biotechnologySession && biotechnologySession.context === context)
+            clearBiotechnologySession(biotechnologySession.token, true);
+        biotechnologyContext = null;
+        biotechnologyOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            biotechnologyEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerBiotechnologySource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === biotechnologyId || item.file === biotechnologyFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[biotechnologyFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== biotechnologyId ||
+            diagram.file !== biotechnologyFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== biotechnologyFile ||
+            !validateBiotechnologyDraft(record)) return false;
+        expireBiotechnology();
+        const epoch = biotechnologyEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => biotechnologyContext === context && epoch === biotechnologyEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === biotechnologyFile && biotechnologyOrigins.get(image) === context &&
+            validateBiotechnologyDraft(record);
+        const inspect = records => {
+            if (biotechnologyContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireBiotechnology();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1536 || image.naturalHeight !== 1024) { expireBiotechnology(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createBiotechnologyEntries(context)) expireBiotechnology();
+        };
+        context.error = () => { if (biotechnologyContext === context) expireBiotechnology(); };
+        context.observer = new MutationObserver(inspect);
+        biotechnologyContext = context;
+        biotechnologyOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return biotechnologyContext === context;
+    }
+    function resolveBiotechnologyP1(trigger) {
+        const context = biotechnologyContext, entry = trigger && biotechnologyEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireBiotechnology(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === biotechnologyId || item.file === biotechnologyFile)) : [];
+        if (context !== biotechnologyContext || !context.ready || context.epoch !== biotechnologyEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== biotechnologyId ||
+            context.diagram.file !== biotechnologyFile || biotechnologyOrigins.get(context.image) !== context ||
+            !validateBiotechnologyDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== biotechnologyFile || !context.image.complete ||
+            context.image.naturalWidth !== 1536 || context.image.naturalHeight !== 1024 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isBiotechnologyP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueBiotechnologyP1Handoff(trigger, items, mode) {
+        if (!biotechnologyEnabled) return null;
+        const entry = resolveBiotechnologyP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isBiotechnologyP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        biotechnologyHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeBiotechnologyP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = biotechnologyHandoffs.get(token);
+        biotechnologyHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveBiotechnologyP1(trigger) !== handoff.entry ||
+            !isBiotechnologyP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isBiotechnologyItem(record, item) {
+        return validateBiotechnologyDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginBiotechnologySession(trigger, items, mode) {
+        const entry = resolveBiotechnologyP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isBiotechnologyP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        biotechnologySession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getBiotechnologySession(token) {
+        const session = biotechnologySession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveBiotechnologyP1(session.trigger);
+        if (biotechnologySession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isBiotechnologyP1Selection(entry, session.items, session.mode)) {
+            if (biotechnologySession === session) clearBiotechnologySession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearBiotechnologySession(token, cancelActive = false) {
+        const session = biotechnologySession;
+        if (!session || session.token !== token) return false;
+        biotechnologySession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearBiotechnologySessionForTrigger(trigger) {
+        return Boolean(biotechnologySession && biotechnologySession.trigger === trigger && clearBiotechnologySession(biotechnologySession.token));
+    }
+    function getBiotechnologyStopContext(trigger) {
+        return biotechnologySession && biotechnologySession.trigger === trigger ? getBiotechnologySession(biotechnologySession.token) : null;
+    }
+    function captureBiotechnologyStopPress(button) {
+        const session = biotechnologySession;
+        biotechnologyStopPress = session && getBiotechnologySession(session.token) ? {button, session} : null;
+    }
+    function handleBiotechnologyStopClick(button) {
+        const press = biotechnologyStopPress; biotechnologyStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(biotechnologySession), stopped: false};
+        if (biotechnologySession !== press.session || !getBiotechnologySession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearBiotechnologySession(press.session.token, true)};
+    }
+    function requestBiotechnologyP1Playback(trigger, items, mode) {
+        const token = issueBiotechnologyP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showBiotechnologyP1Menu(trigger, event) {
+        if (!biotechnologyEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveBiotechnologyP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1536)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1024)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1536) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1024) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Biotechnology 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); biotechnologyMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (biotechnologyMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveBiotechnologyP1(trigger) !== entry ||
+                !isBiotechnologyP1Selection(entry, items, mode)) return;
+            requestBiotechnologyP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach((item, i) => {
+            const label = "🔊 " + (item.sourceText);
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createBiotechnologyEntries(context) {
+        if (!context || context !== biotechnologyContext || !context.ready || context.entries.size ||
+            !validateBiotechnologyDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "biotechnology-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "3 / 2", pointerEvents: "none"});
+        controls.className = "biotechnology-controls";
+        controls.hidden = true;
+        const regions = [[85,135,470,260],[807,430,968,540],[998,430,1265,540],[1292,430,1506,540],[35,820,210,956],[260,854,475,980],[510,827,760,975],[1220,740,1520,974]];
+        const panelIndexes = [0,1,1,1,2,2,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const itemIndexes = [[0,1,2,3,4],[0,1,2],[0,3],[0,4,5],[0,1],[0,2],[0,3],[0,1,2,3,4]][p];
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area biotechnology-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Biotechnology 第 " + panel.panelId + " 格" + "朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1536*100)+"%", top: (bounds[1]/1024*100)+"%",
+                width: ((bounds[2]-bounds[0])/1536*100)+"%", height: ((bounds[3]-bounds[1])/1024*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showBiotechnologyP1Menu(button, event));
+            context.entries.add(button);
+            biotechnologyEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 8;
+    }
     // Agriculture & Food Science: renderer-owned mixed-entry source.
     const agricultureFoodFile = "images/english/agriculture-and-food-science-basics.png";
     const agricultureFoodId = "agriculture-and-food-science-basics";
@@ -39255,6 +39686,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
     function renderResponse(responseRoot, question, headingText, answerHTML) {
         expireHeatTransfer();
         heatTransferEpoch++;
+        expireBiotechnology();
+        biotechnologyEpoch++;
         expireAgricultureFood();
         agricultureFoodEpoch++;
         expireTemperatureHeat();
@@ -40167,6 +40600,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (heatTransferSpec.length === 1) registerHeatTransferSource(responseRoot, diagramContainer,
             heatTransferSpec[0].image, heatTransferMatches[0]);
 
+        const biotechnologyMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === biotechnologyId || entry.file === biotechnologyFile)) : [];
+        const biotechnologySpec = biotechnologyMatches.length === 1 && diagrams.filter(entry => entry === biotechnologyMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === biotechnologyMatches[0] && entry.spec.imageData.file === biotechnologyFile) : [];
+        if (biotechnologySpec.length === 1) registerBiotechnologySource(responseRoot, diagramContainer,
+            biotechnologySpec[0].image, biotechnologyMatches[0]);
+
         const agricultureFoodMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === agricultureFoodId || entry.file === agricultureFoodFile)) : [];
         const agricultureFoodSpec = agricultureFoodMatches.length === 1 && diagrams.filter(entry => entry === agricultureFoodMatches[0]).length === 1
@@ -40447,6 +40887,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeHeatTransferP1Handoff, isHeatTransferItem, beginHeatTransferSession,
         getHeatTransferSession, getHeatTransferStopContext, clearHeatTransferSessionForTrigger,
         captureHeatTransferStopPress, handleHeatTransferStopClick,
+        consumeBiotechnologyP1Handoff, isBiotechnologyItem, beginBiotechnologySession,
+        getBiotechnologySession, getBiotechnologyStopContext, clearBiotechnologySessionForTrigger,
+        captureBiotechnologyStopPress, handleBiotechnologyStopClick,
         consumeAgricultureFoodP1Handoff, isAgricultureFoodItem, beginAgricultureFoodSession,
         getAgricultureFoodSession, getAgricultureFoodStopContext, clearAgricultureFoodSessionForTrigger,
         captureAgricultureFoodStopPress, handleAgricultureFoodStopClick,
@@ -44916,6 +45359,7 @@ function getEnglishMatterStatesOfMatterImageTextSpeechSegments(record, item) {
 
 function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -45139,7 +45583,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -45153,6 +45597,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const biotechnologyAuthorization = biotechnologyHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeBiotechnologyP1Handoff(biotechnologyHandoff, trigger, items) : null;
+    if (biotechnologyHandoff !== null && (!biotechnologyAuthorization || assetFile !== "images/english/biotechnology-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null)) return false;
     const agricultureFoodAuthorization = agricultureFoodHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeAgricultureFoodP1Handoff(agricultureFoodHandoff, trigger, items) : null;
     if (agricultureFoodHandoff !== null && (!agricultureFoodAuthorization || assetFile !== "images/english/agriculture-and-food-science-basics.png" ||
@@ -45201,7 +45649,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -45334,6 +45782,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isVolcanicV3Handoff = Boolean(volcanicAuthorization);
     const isNewtonHandoff = Boolean(newtonAuthorization);
     const isHeatTransferHandoff = Boolean(heatTransferAuthorization);
+    const isBiotechnologyHandoff = Boolean(biotechnologyAuthorization);
     const isAgricultureFoodHandoff = Boolean(agricultureFoodAuthorization);
     const isTemperatureHeatHandoff = Boolean(temperatureHeatAuthorization);
     const isPressureBuoyancyHandoff = Boolean(pressureBuoyancyAuthorization);
@@ -46050,7 +46499,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -46187,10 +46636,11 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
+                !(isBiotechnologyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) &&
                 !(isAgricultureFoodHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) &&
                 !(isTemperatureHeatHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) &&
                 !(isPressureBuoyancyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPressureBuoyancyItem(record, item)) &&
@@ -46416,6 +46866,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const biotechnologyToken = isBiotechnologyHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginBiotechnologySession(trigger, itemList, biotechnologyAuthorization.mode) : null;
+    if (isBiotechnologyHandoff && !biotechnologyToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Biotechnology 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const agricultureFoodToken = isAgricultureFoodHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginAgricultureFoodSession(trigger, itemList, agricultureFoodAuthorization.mode) : null;
     if (isAgricultureFoodHandoff && !agricultureFoodToken) {
@@ -46530,7 +46988,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isPressureBuoyancyHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPressureBuoyancySession(pressureBuoyancyToken))) &&
         (!isTemperatureHeatHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getTemperatureHeatSession(temperatureHeatToken))) &&
         (!isHeatTransferHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getHeatTransferSession(heatTransferToken))) &&
-        (!isAgricultureFoodHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAgricultureFoodSession(agricultureFoodToken)));
+        (!isAgricultureFoodHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getAgricultureFoodSession(agricultureFoodToken))) &&
+        (!isBiotechnologyHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologySession(biotechnologyToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -46584,6 +47043,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Heat Transfer：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isBiotechnologyHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Biotechnology：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -47030,7 +47496,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -50660,6 +51126,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHeatTransferStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAgricultureFoodStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTemperatureHeatStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePressureBuoyancyStopPress(floatingStopButton);
@@ -50697,6 +51164,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicV3StopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureNewtonStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureHeatTransferStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureAgricultureFoodStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureTemperatureHeatStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePressureBuoyancyStopPress(floatingStopButton);
@@ -50813,6 +51281,11 @@ function initializeEnglishTTS() {
             const heatTransfer = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleHeatTransferStopClick(floatingStopButton);
             if (heatTransfer.handled) {
                 if (heatTransfer.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const biotechnology = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleBiotechnologyStopClick(floatingStopButton);
+            if (biotechnology.handled) {
+                if (biotechnology.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const agricultureFood = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleAgricultureFoodStopClick(floatingStopButton);
