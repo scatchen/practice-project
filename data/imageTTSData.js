@@ -1,4 +1,109 @@
 const imageTTSData = {
+    // Variables: trusted image-text entries.
+    "images/english/variables-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "Question",
+                                    "Question",
+                                    true
+                        ],
+                        [
+                                    "Does the amount\nof light affect\nplant growth?",
+                                    "Does the amount of light affect plant growth?",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Independent Variable",
+                                    "Independent Variable",
+                                    true
+                        ],
+                        [
+                                    "Change the amount of light.",
+                                    "Change the amount of light.",
+                                    true
+                        ],
+                        [
+                                    "More\nlight",
+                                    "More light",
+                                    true
+                        ],
+                        [
+                                    "Normal\nlight",
+                                    "Normal light",
+                                    true
+                        ],
+                        [
+                                    "Less\nlight",
+                                    "Less light",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Dependent Variable",
+                                    "Dependent Variable",
+                                    true
+                        ],
+                        [
+                                    "Measure how much\nthe plant grows.",
+                                    "Measure how much the plant grows.",
+                                    true
+                        ],
+                        [
+                                    "Plant\nheight",
+                                    "Plant height",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Controlled Variables",
+                                    "Controlled Variables",
+                                    true
+                        ],
+                        [
+                                    "Keep these the same.",
+                                    "Keep these the same.",
+                                    true
+                        ],
+                        [
+                                    "Same\namount\nof water",
+                                    "Same amount of water",
+                                    true
+                        ],
+                        [
+                                    "Same\ntype of soil",
+                                    "Same type of soil",
+                                    true
+                        ],
+                        [
+                                    "Same\ntype of plant",
+                                    "Same type of plant",
+                                    true
+                        ],
+                        [
+                                    "Fair Test",
+                                    "Fair Test",
+                                    true
+                        ],
+                        [
+                                    "Change only one variable\nat a time.",
+                                    "Change only one variable at a time.",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "variables-basics", assetFile: "images/english/variables-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Experiments and Observation: trusted image-text entries.
     "images/english/experiments-and-observation-basics.png": (() => {
         const panels = [
