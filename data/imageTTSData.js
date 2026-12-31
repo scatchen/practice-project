@@ -1,4 +1,54 @@
 const imageTTSData = {
+    // Scientific Discoveries: trusted image-text entries.
+    "images/english/scientific-discoveries-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "Gravity",
+                                    "Gravity",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Penicillin",
+                                    "Penicillin",
+                                    true
+                        ],
+                        [
+                                    "Fights\nBacteria",
+                                    "Fights Bacteria",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Electric Light Bulb",
+                                    "Electric Light Bulb",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Vaccines",
+                                    "Vaccines",
+                                    true
+                        ],
+                        [
+                                    "Help Our\nBodies Fight\nDiseases",
+                                    "Help Our Bodies Fight Diseases",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "scientific-discoveries-basics", assetFile: "images/english/scientific-discoveries-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1447, height: 1087},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Variables: trusted image-text entries.
     "images/english/variables-basics.png": (() => {
         const panels = [
