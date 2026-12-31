@@ -1,4 +1,104 @@
 const imageTTSData = {
+    // Robotics: trusted mixed image-text entries.
+    "images/english/robotics-basics.png": (() => {
+        const panels = [
+            [
+                        [
+                                    "What is a Robot?",
+                                    "What is a Robot?",
+                                    true
+                        ],
+                        [
+                                    "A robot is a machine\nthat can do tasks\nautomatically.",
+                                    "A robot is a machine that can do tasks automatically.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "How Robots Help People",
+                                    "How Robots Help People",
+                                    true
+                        ],
+                        [
+                                    "clean the house",
+                                    "clean the house",
+                                    true
+                        ],
+                        [
+                                    "serve food",
+                                    "serve food",
+                                    true
+                        ],
+                        [
+                                    "keep us company",
+                                    "keep us company",
+                                    true
+                        ],
+                        [
+                                    "help elderly people",
+                                    "help elderly people",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "Robots in Factories & Hospitals",
+                                    "Robots in Factories and Hospitals",
+                                    true
+                        ],
+                        [
+                                    "In factories,\nrobots help make products.",
+                                    "In factories, robots help make products.",
+                                    true
+                        ],
+                        [
+                                    "In hospitals,\nrobots help doctors.",
+                                    "In hospitals, robots help doctors.",
+                                    true
+                        ]
+            ],
+            [
+                        [
+                                    "AI + Robots in the Future",
+                                    "A I plus Robots in the Future",
+                                    true
+                        ],
+                        [
+                                    "In the future,\nrobots with AI\nwill do even more\namazing things!",
+                                    "In the future, robots with A I will do even more amazing things!",
+                                    true
+                        ],
+                        [
+                                    "help the environment",
+                                    "help the environment",
+                                    true
+                        ],
+                        [
+                                    "improve healthcare",
+                                    "improve healthcare",
+                                    true
+                        ],
+                        [
+                                    "support education",
+                                    "support education",
+                                    true
+                        ],
+                        [
+                                    "make our lives easier",
+                                    "make our lives easier",
+                                    true
+                        ]
+            ]
+];
+        let nextId = 1;
+        return {imageId: "robotics-basics", assetFile: "images/english/robotics-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText,ttsText,includeInGroup], i) => ({itemId: "u" + nextId++, readingOrder: i + 1,
+                    sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Artificial Intelligence: verified image-text entries.
     "images/english/artificial-intelligence-basics.png": (() => {
         const panels = [
