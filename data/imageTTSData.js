@@ -1,4 +1,26 @@
 const imageTTSData = {
+    // Human Body Systems: four-panel reading data.
+    "images/english/human-body-systems-basics.png": (() => {
+        const panels = [
+            [["Our body is amazing!"], ["It has many systems working together."], ["Let’s learn about them!"]],
+            [["The Main Body Systems"], ["Respiratory System"], ["Takes in oxygen and removes carbon dioxide."],
+             ["Circulatory System"], ["Pumps blood throughout the body."], ["Digestive System"], ["Breaks down food and absorbs nutrients."],
+             ["Nervous System"], ["Controls your thoughts, actions and senses."], ["Excretory System"], ["Removes waste from the body."],
+             ["Skeletal & Muscular System", "Skeletal and Muscular System"], ["Gives your body structure and helps you move."]],
+            [["Respiratory System"], ["We breathe in oxygen...", null, null, false],
+             ["...and breathe out carbon dioxide.", null, null, false],
+             ["We breathe in oxygen... ...and breathe out carbon dioxide.", "We breathe in oxygen and breathe out carbon dioxide.", "整格接句"],
+             ["O₂", "oxygen", null, false], ["in", null, null, false], ["CO₂", "carbon dioxide", null, false], ["out", null, null, false]],
+            [["All Systems Work Together"], ["Each system has an important job."], ["They work together to keep you healthy!"],
+             ["Your body is a team!"], ["Healthy body, happier life!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts,label,group], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:label || text,includeInGroup:group !== false}))}));
+        return {imageId:"human-body-systems-basics",assetFile:"images/english/human-body-systems-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Bacteria and Viruses: four-panel reading data.
     "images/english/bacteria-and-viruses-basics.png": (() => {
         const panels = [

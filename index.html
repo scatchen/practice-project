@@ -6172,6 +6172,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/human-body-systems-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBodySystemsStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Human Body Systems 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/bacteria-and-viruses-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7767,6 +7798,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const bodySystemsSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBodySystemsStopContext(imageTextTrigger);
+            if (bodySystemsSessionCheck && bodySystemsSessionCheck.trigger === imageTextTrigger &&
+                bodySystemsSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const bacVirSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirStopContext(imageTextTrigger);
             if (bacVirSessionCheck && bacVirSessionCheck.trigger === imageTextTrigger &&
                 bacVirSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8332,6 +8369,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBodySystemsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBacVirSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCellsOrgSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearCellsMicroSessionForTrigger(sequenceTrigger);
@@ -13517,6 +13555,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsOrgItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsMicroItem(record, item)) return true;
@@ -40436,6 +40475,303 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 13;
     }
+    // BodySystems: renderer-owned mixed-entry source.
+    const bodySystemsFile = "images/english/human-body-systems-basics.png";
+    const bodySystemsId = "human-body-systems-basics";
+    const bodySystemsEnabled = true;
+    let bodySystemsContext = null, bodySystemsEpoch = 0;
+    const bodySystemsOrigins = new WeakMap();
+    const bodySystemsEntries = new WeakMap(), bodySystemsHandoffs = new WeakMap();
+    let bodySystemsMenuIdentity = null, bodySystemsSession = null, bodySystemsStopPress = null;
+    function validateBodySystemsDraft(record) {
+        const expected = [
+            [["Our body is amazing!"], ["It has many systems working together."], ["Let’s learn about them!"]],
+            [["The Main Body Systems"], ["Respiratory System"], ["Takes in oxygen and removes carbon dioxide."],
+             ["Circulatory System"], ["Pumps blood throughout the body."], ["Digestive System"], ["Breaks down food and absorbs nutrients."],
+             ["Nervous System"], ["Controls your thoughts, actions and senses."], ["Excretory System"], ["Removes waste from the body."],
+             ["Skeletal & Muscular System", "Skeletal and Muscular System"], ["Gives your body structure and helps you move."]],
+            [["Respiratory System"], ["We breathe in oxygen...", null, null, false],
+             ["...and breathe out carbon dioxide.", null, null, false],
+             ["We breathe in oxygen... ...and breathe out carbon dioxide.", "We breathe in oxygen and breathe out carbon dioxide.", "整格接句"],
+             ["O₂", "oxygen", null, false], ["in", null, null, false], ["CO₂", "carbon dioxide", null, false], ["out", null, null, false]],
+            [["All Systems Work Together"], ["Each system has an important job."], ["They work together to keep you healthy!"],
+             ["Your body is a team!"], ["Healthy body, happier life!"]]
+        ];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[bodySystemsFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== bodySystemsId || record.assetFile !== bodySystemsFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1254 ||
+            record.sourceImageDimensions.height !== 1254 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === bodySystemsFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === bodySystemsId || imageTTSData[k].assetFile === bodySystemsFile));
+        if (identities.length !== 1 || identities[0] !== bodySystemsFile) return false;
+        let id = 1;
+        const validPanels = expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "menuLabel", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === (text[1] || text[0]) && item.menuLabel === (text[2] || text[0]) && item.includeInGroup === (text[3] !== false);
+                });
+        });
+        return validPanels;
+    }
+    function expireBodySystems() {
+        const context = bodySystemsContext;
+        if (!context) return;
+        if (bodySystemsSession && bodySystemsSession.context === context)
+            clearBodySystemsSession(bodySystemsSession.token, true);
+        bodySystemsContext = null;
+        bodySystemsOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            bodySystemsEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerBodySystemsSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === bodySystemsId || item.file === bodySystemsFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[bodySystemsFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== bodySystemsId ||
+            diagram.file !== bodySystemsFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== bodySystemsFile ||
+            !validateBodySystemsDraft(record)) return false;
+        expireBodySystems();
+        const epoch = bodySystemsEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => bodySystemsContext === context && epoch === bodySystemsEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === bodySystemsFile && bodySystemsOrigins.get(image) === context &&
+            validateBodySystemsDraft(record);
+        const inspect = records => {
+            if (bodySystemsContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireBodySystems();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireBodySystems(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createBodySystemsEntries(context)) expireBodySystems();
+        };
+        context.error = () => { if (bodySystemsContext === context) expireBodySystems(); };
+        context.observer = new MutationObserver(inspect);
+        bodySystemsContext = context;
+        bodySystemsOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return bodySystemsContext === context;
+    }
+    function resolveBodySystemsP1(trigger) {
+        const context = bodySystemsContext, entry = trigger && bodySystemsEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireBodySystems(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === bodySystemsId || item.file === bodySystemsFile)) : [];
+        if (context !== bodySystemsContext || !context.ready || context.epoch !== bodySystemsEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== bodySystemsId ||
+            context.diagram.file !== bodySystemsFile || bodySystemsOrigins.get(context.image) !== context ||
+            !validateBodySystemsDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== bodySystemsFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isBodySystemsP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueBodySystemsP1Handoff(trigger, items, mode) {
+        if (!bodySystemsEnabled) return null;
+        const entry = resolveBodySystemsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isBodySystemsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        bodySystemsHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeBodySystemsP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = bodySystemsHandoffs.get(token);
+        bodySystemsHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveBodySystemsP1(trigger) !== handoff.entry ||
+            !isBodySystemsP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isBodySystemsItem(record, item) {
+        return validateBodySystemsDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginBodySystemsSession(trigger, items, mode) {
+        const entry = resolveBodySystemsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isBodySystemsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        bodySystemsSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getBodySystemsSession(token) {
+        const session = bodySystemsSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveBodySystemsP1(session.trigger);
+        if (bodySystemsSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isBodySystemsP1Selection(entry, session.items, session.mode)) {
+            if (bodySystemsSession === session) clearBodySystemsSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearBodySystemsSession(token, cancelActive = false) {
+        const session = bodySystemsSession;
+        if (!session || session.token !== token) return false;
+        bodySystemsSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearBodySystemsSessionForTrigger(trigger) {
+        return Boolean(bodySystemsSession && bodySystemsSession.trigger === trigger && clearBodySystemsSession(bodySystemsSession.token));
+    }
+    function getBodySystemsStopContext(trigger) {
+        return bodySystemsSession && bodySystemsSession.trigger === trigger ? getBodySystemsSession(bodySystemsSession.token) : null;
+    }
+    function captureBodySystemsStopPress(button) {
+        const session = bodySystemsSession;
+        bodySystemsStopPress = session && getBodySystemsSession(session.token) ? {button, session} : null;
+    }
+    function handleBodySystemsStopClick(button) {
+        const press = bodySystemsStopPress; bodySystemsStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(bodySystemsSession), stopped: false};
+        if (bodySystemsSession !== press.session || !getBodySystemsSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearBodySystemsSession(press.session.token, true)};
+    }
+    function requestBodySystemsP1Playback(trigger, items, mode) {
+        const token = issueBodySystemsP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showBodySystemsP1Menu(trigger, event) {
+        if (!bodySystemsEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveBodySystemsP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Human Body Systems 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); bodySystemsMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (bodySystemsMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveBodySystemsP1(trigger) !== entry ||
+                !isBodySystemsP1Selection(entry, items, mode)) return;
+            requestBodySystemsP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createBodySystemsEntries(context) {
+        if (!context || context !== bodySystemsContext || !context.ready || context.entries.size ||
+            !validateBodySystemsDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "body-systems-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1254 / 1254", pointerEvents: "none"});
+        controls.className = "body-systems-controls";
+        controls.hidden = true;
+        const regions = [[30,168,365,335],[374,309,594,451],[720,260,842,345],[1112,260,1230,346],[720,414,838,498],[1115,412,1230,492],[735,570,835,649],[1110,570,1230,649],[30,780,233,865],[118,875,375,988],[645,770,966,950],[1060,775,1235,900]];
+        const panelIndexes = [0,0,1,1,1,1,1,1,2,2,3,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {0:[0,1],1:[2],2:[0,1,2],3:[0,3,4],4:[0,5,6],5:[0,7,8],6:[0,9,10],7:[0,11,12],8:[0,1,4,5],9:[0,2,6,7],10:[0,1,2,4],11:[3]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area body-systems-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Human Body Systems 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showBodySystemsP1Menu(button, event));
+            context.entries.add(button);
+            bodySystemsEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 12;
+    }
     // BacVir: renderer-owned mixed-entry source.
     const bacVirFile = "images/english/bacteria-and-viruses-basics.png";
     const bacVirId = "bacteria-and-viruses-basics";
@@ -46531,6 +46867,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         gravityOrbitsEpoch++;
         expireGeneticsHeredity();
         geneticsHeredityEpoch++;
+        expireBodySystems();
+        bodySystemsEpoch++;
         expireBacVir();
         bacVirEpoch++;
         expireCellsOrg();
@@ -47558,6 +47896,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (geneticsHereditySpec.length === 1) registerGeneticsHereditySource(responseRoot, diagramContainer,
             geneticsHereditySpec[0].image, geneticsHeredityMatches[0]);
 
+        const bodySystemsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === bodySystemsId || entry.file === bodySystemsFile)) : [];
+        const bodySystemsSpec = bodySystemsMatches.length === 1 && diagrams.filter(entry => entry === bodySystemsMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === bodySystemsMatches[0] && entry.spec.imageData.file === bodySystemsFile) : [];
+        if (bodySystemsSpec.length === 1) registerBodySystemsSource(responseRoot, diagramContainer,
+            bodySystemsSpec[0].image, bodySystemsMatches[0]);
+
         const bacVirMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === bacVirId || entry.file === bacVirFile)) : [];
         const bacVirSpec = bacVirMatches.length === 1 && diagrams.filter(entry => entry === bacVirMatches[0]).length === 1
@@ -47918,6 +48263,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
         getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
         captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
+        consumeBodySystemsP1Handoff, isBodySystemsItem, beginBodySystemsSession,
+        getBodySystemsSession, getBodySystemsStopContext, clearBodySystemsSessionForTrigger,
+        captureBodySystemsStopPress, handleBodySystemsStopClick,
         consumeBacVirP1Handoff, isBacVirItem, beginBacVirSession,
         getBacVirSession, getBacVirStopContext, clearBacVirSessionForTrigger,
         captureBacVirStopPress, handleBacVirStopClick,
@@ -52417,6 +52765,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsOrgItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsMicroItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -52645,7 +52994,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -52659,6 +53008,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const bodySystemsAuthorization = bodySystemsHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeBodySystemsP1Handoff(bodySystemsHandoff, trigger, items) : null;
+    if (bodySystemsHandoff !== null && (!bodySystemsAuthorization || assetFile !== "images/english/human-body-systems-basics.png" ||
+        bacVirHandoff !== null || cellsOrgHandoff !== null || cellsMicroHandoff !== null || geneticsTwoHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null)) return false;
     const bacVirAuthorization = bacVirHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeBacVirP1Handoff(bacVirHandoff, trigger, items) : null;
     if (bacVirHandoff !== null && (!bacVirAuthorization || assetFile !== "images/english/bacteria-and-viruses-basics.png" ||
@@ -52787,7 +53140,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -52935,6 +53288,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
+    const isBodySystemsHandoff = Boolean(bodySystemsAuthorization);
     const isBacVirHandoff = Boolean(bacVirAuthorization);
     const isCellsOrgHandoff = Boolean(cellsOrgAuthorization);
     const isCellsMicroHandoff = Boolean(cellsMicroAuthorization);
@@ -53656,7 +54010,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -53796,7 +54150,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -53815,6 +54169,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
+                !(isBodySystemsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) &&
                 !(isBacVirHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) &&
                 !(isCellsOrgHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsOrgItem(record, item)) &&
                 !(isCellsMicroHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isCellsMicroItem(record, item)) &&
@@ -54149,6 +54504,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const bodySystemsToken = isBodySystemsHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginBodySystemsSession(trigger, itemList, bodySystemsAuthorization.mode) : null;
+    if (isBodySystemsHandoff && !bodySystemsToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Human Body Systems 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const bacVirToken = isBacVirHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginBacVirSession(trigger, itemList, bacVirAuthorization.mode) : null;
     if (isBacVirHandoff && !bacVirToken) {
@@ -54339,7 +54702,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isGeneticsTwoHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGeneticsTwoSession(geneticsTwoToken))) &&
         (!isCellsMicroHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getCellsMicroSession(cellsMicroToken))) &&
         (!isCellsOrgHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getCellsOrgSession(cellsOrgToken))) &&
-        (!isBacVirHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirSession(bacVirToken)));
+        (!isBacVirHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirSession(bacVirToken))) &&
+        (!isBodySystemsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBodySystemsSession(bodySystemsToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -54487,6 +54851,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isBodySystemsHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Human Body Systems：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -54982,7 +55353,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -58625,6 +58996,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBacVirStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCellsOrgStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCellsMicroStopPress(floatingStopButton);
@@ -58682,6 +59054,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBacVirStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCellsOrgStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureCellsMicroStopPress(floatingStopButton);
@@ -58870,6 +59243,11 @@ function initializeEnglishTTS() {
             const geneticsHeredity = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleGeneticsHeredityStopClick(floatingStopButton);
             if (geneticsHeredity.handled) {
                 if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const bodySystems = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleBodySystemsStopClick(floatingStopButton);
+            if (bodySystems.handled) {
+                if (bodySystems.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const bacVir = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleBacVirStopClick(floatingStopButton);
