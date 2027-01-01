@@ -1,4 +1,20 @@
 const imageTTSData = {
+    // Pollution and Waste: trusted image-text entries.
+    "images/english/pollution-and-waste-basics.png": (() => {
+        const panels = [
+            [["Pollution","Pollution",true],["Pollution makes the air,\nwater and land dirty.","Pollution makes the air, water and land dirty.",true]],
+            [["Waste","Waste",true],["We produce a lot of waste\nevery day.","We produce a lot of waste every day.",true]],
+            [["Reduce, Reuse, Recycle","Reduce, Reuse, Recycle",true],["We can reduce, reuse and recycle\nto protect our environment.","We can reduce, reuse and recycle to protect our environment.",true],
+                ["Reduce","Reduce",false],["Use less.","Use less.",true],["Reuse","Reuse",false],["Use again.","Use again.",true],
+                ["Recycle","Recycle",false],["Turn\ndiscarded items\ninto new things.","Turn discarded items into new things.",true]],
+            [["A Cleaner Future","A Cleaner Future",true],["Let’s keep our environment clean\nfor a healthier and happier world.","Let’s keep our environment clean for a healthier and happier world.",true]]
+        ];
+        let id = 1;
+        return {imageId:"pollution-and-waste-basics",assetFile:"images/english/pollution-and-waste-basics.png",contentType:"image-text",
+            layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panels.map((items,i)=>({panelId:i+1,readingOrder:i+1,
+                items:items.map(([sourceText,ttsText,includeInGroup],j)=>({itemId:"u"+id++,readingOrder:j+1,sourceText,ttsText,includeInGroup}))}))};
+    })(),
     // Recycling: trusted image-text entries and independent header bubble.
     "images/english/recycling-basics.png": (() => {
         const panels = [
