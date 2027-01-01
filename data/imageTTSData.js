@@ -1,4 +1,26 @@
 const imageTTSData = {
+    // Cells and Cell Organelles: four-panel reading data.
+    "images/english/cells-and-cell-organelles-basics.png": (() => {
+        const panels = [
+            [["Cell membrane and cytoplasm"], ["The cell membrane controls what goes in and out of the cell."],
+             ["cell membrane", null, null, false], ["cytoplasm", null, null, false],
+             ["The cytoplasm is the jelly-like material where many cell activities take place."]],
+            [["Nucleus"], ["nucleus", null, null, false],
+             ["The nucleus controls the activities of the cell and contains the genetic information (DNA).", "The nucleus controls the activities of the cell and contains the genetic information (D N A)."]],
+            [["Mitochondria"], ["Mitochondria break down food to release energy for the cell."], ["mitochondrion"], ["energy"]],
+            [["Plant cell vs. animal cell", "Plant cell versus animal cell"], ["Plant cell", null, null, false], ["Animal cell", null, null, false],
+             ["cell wall"], ["gives support and protection"], ["chloroplast"], ["uses sunlight to make food (photosynthesis)"],
+             ["large vacuole"], ["stores water and other materials"],
+             ["Animal cells do not have a cell wall, chloroplasts, or a large vacuole."],
+             ["Plant and animal cells have some of the same organelles, but they also have different structures."]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts,label,group], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:label || text,includeInGroup:group !== false}))}));
+        return {imageId:"cells-and-cell-organelles-basics",assetFile:"images/english/cells-and-cell-organelles-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData};
+    })(),
     // Cells and Microorganisms: four-panel reading data.
     "images/english/cells-and-microorganisms-basics.png": (() => {
         const panels = [
