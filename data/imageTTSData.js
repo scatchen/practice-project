@@ -1,4 +1,27 @@
 const imageTTSData = {
+    // Rocks and Minerals: image-text entries and independent footer.
+    "images/english/rocks-and-minerals-basics.png": (() => {
+        const panels = [
+            [["Rocks and Minerals","Rocks and Minerals"],["Nature’s Building Blocks","Nature’s Building Blocks"],["Rocks are made\nof minerals.","Rocks are made of minerals."]],
+            [["Types of Rocks","Types of Rocks"],["Igneous Rock","Igneous Rock"],["Formed from cooled\nmagma or lava.","Formed from cooled magma or lava."],["Basalt","Basalt"],
+                ["Sedimentary Rock","Sedimentary Rock"],["Formed from layers\nof sediment.","Formed from layers of sediment."],["Sandstone","Sandstone"],
+                ["Metamorphic Rock","Metamorphic Rock"],["Changed by heat\nand pressure.","Changed by heat and pressure."],["Marble","Marble"]],
+            [["What Are Minerals?","What Are Minerals?"],["Minerals are naturally occurring\nsolid materials with a specific\nchemical composition and crystal structure.","Minerals are naturally occurring solid materials with a specific chemical composition and crystal structure."],
+                ["Minerals have\nspecial properties,\nlike color, hardness,\nand crystal shape.","Minerals have special properties, like color, hardness, and crystal shape."],
+                ["Amethyst\n(quartz)","Amethyst, quartz"],["Quartz","Quartz"],["Gold","Gold"]],
+            [["Common Minerals","Common Minerals"],["Quartz","Quartz"],["(used in electronics,\nwatches)","used in electronics, watches"],
+                ["Gold","Gold"],["(used in jewelry,\nelectronics)","used in jewelry, electronics"],["Mica","Mica"],["(used in insulation,\nelectronics)","used in insulation, electronics"],
+                ["Iron","Iron"],["(used in buildings,\nmachines)","used in buildings, machines"],["Calcite","Calcite"],["(used in cement,\nlimestone)","used in cement, limestone"],
+                ["Feldspar","Feldspar"],["(used in ceramics,\nglass)","used in ceramics, glass"]]
+        ];
+        let id = 1;
+        const makeItem = ([sourceText, ttsText], i) => ({itemId:"u"+id++,readingOrder:i+1,sourceText,ttsText,includeInGroup:true});
+        const panelData = panels.map((items,i)=>({panelId:i+1,readingOrder:i+1,items:items.map(makeItem)}));
+        const footer = {panelId:0,readingOrder:0,items:[["Rocks build our Earth.","Rocks build our Earth."],["Minerals make it special!","Minerals make it special!"]].map(makeItem)};
+        return {imageId:"rocks-and-minerals-basics",assetFile:"images/english/rocks-and-minerals-basics.png",contentType:"image-text",
+            layout:"four-entries-and-footer",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData,footer};
+    })(),
     // Water Pollution and Conservation: trusted image-text entries.
     "images/english/water-pollution-and-water-conservation-basics.png": (() => {
         const panels = [
