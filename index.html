@@ -6079,6 +6079,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/solar-system-and-space-exploration-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSolarExplorationStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Solar System & Space Exploration 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/biotechnology-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7532,6 +7563,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const solarExplorationSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSolarExplorationStopContext(imageTextTrigger);
+            if (solarExplorationSessionCheck && solarExplorationSessionCheck.trigger === imageTextTrigger &&
+                solarExplorationSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const biotechnologySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(imageTextTrigger);
             if (biotechnologySessionCheck && biotechnologySessionCheck.trigger === imageTextTrigger &&
                 biotechnologySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8070,6 +8107,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRecyclingImageSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRocksMineralsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRocksOverviewSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBiotechnologySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAgricultureFoodSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearTemperatureHeatSessionForTrigger(sequenceTrigger);
@@ -13248,6 +13286,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksMineralsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return true;
@@ -39258,6 +39297,305 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 9;
     }
+    // SolarExploration: renderer-owned mixed-entry source.
+    const solarExplorationFile = "images/english/solar-system-and-space-exploration-basics.png";
+    const solarExplorationId = "solar-system-and-space-exploration-basics";
+    const solarExplorationEnabled = true;
+    let solarExplorationContext = null, solarExplorationEpoch = 0;
+    const solarExplorationOrigins = new WeakMap();
+    const solarExplorationEntries = new WeakMap(), solarExplorationHandoffs = new WeakMap();
+    let solarExplorationMenuIdentity = null, solarExplorationSession = null, solarExplorationStopPress = null;
+    function validateSolarExplorationDraft(record) {
+        const expected = [
+            [["The Solar System"], ["The solar system is made up of the Sun, eight planets, moons, and other objects."],
+             ["Sun"], ["Mercury"], ["Venus"], ["Earth"], ["Mars"], ["Jupiter"], ["Saturn"], ["Uranus"], ["Neptune"]],
+            [["The Planets"], ["Each planet is different."], ["They vary in size, temperature, and what they are made of."],
+             ["Mercury"], ["Smallest and closest to the Sun"], ["Venus"], ["Hottest planet"], ["Earth"], ["Our home"],
+             ["Mars"], ["The Red Planet"], ["Jupiter"], ["Largest planet"], ["Saturn"], ["Famous for its rings"],
+             ["Uranus"], ["Tilts on its side"], ["Neptune"], ["Farthest planet"]],
+            [["Space Exploration"], ["Humans have always dreamed of exploring space."],
+             ["We use rockets, satellites, and spaceships to learn more about our universe."],
+             ["Satellite helps us explore and communicate"], ["Satellite", false], ["helps us explore and communicate", false],
+             ["Rocket takes us to space"], ["Rocket", false], ["takes us to space", false],
+             ["Spaceship carries astronauts"], ["Spaceship", false], ["carries astronauts", false]],
+            [["Explore. Learn. Dream."], ["Space exploration helps us discover new things, protect our Earth, and imagine a brighter future."],
+             ["The universe is full of amazing things!"]]
+        ];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[solarExplorationFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== solarExplorationId || record.assetFile !== solarExplorationFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1254 ||
+            record.sourceImageDimensions.height !== 1254 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === solarExplorationFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === solarExplorationId || imageTTSData[k].assetFile === solarExplorationFile));
+        if (identities.length !== 1 || identities[0] !== solarExplorationFile) return false;
+        let id = 1;
+        const validPanels = expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[0] && item.includeInGroup === (text[1] !== false);
+                });
+        });
+        return validPanels;
+    }
+    function expireSolarExploration() {
+        const context = solarExplorationContext;
+        if (!context) return;
+        if (solarExplorationSession && solarExplorationSession.context === context)
+            clearSolarExplorationSession(solarExplorationSession.token, true);
+        solarExplorationContext = null;
+        solarExplorationOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            solarExplorationEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerSolarExplorationSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === solarExplorationId || item.file === solarExplorationFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[solarExplorationFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== solarExplorationId ||
+            diagram.file !== solarExplorationFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== solarExplorationFile ||
+            !validateSolarExplorationDraft(record)) return false;
+        expireSolarExploration();
+        const epoch = solarExplorationEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => solarExplorationContext === context && epoch === solarExplorationEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === solarExplorationFile && solarExplorationOrigins.get(image) === context &&
+            validateSolarExplorationDraft(record);
+        const inspect = records => {
+            if (solarExplorationContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireSolarExploration();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireSolarExploration(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createSolarExplorationEntries(context)) expireSolarExploration();
+        };
+        context.error = () => { if (solarExplorationContext === context) expireSolarExploration(); };
+        context.observer = new MutationObserver(inspect);
+        solarExplorationContext = context;
+        solarExplorationOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return solarExplorationContext === context;
+    }
+    function resolveSolarExplorationP1(trigger) {
+        const context = solarExplorationContext, entry = trigger && solarExplorationEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireSolarExploration(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === solarExplorationId || item.file === solarExplorationFile)) : [];
+        if (context !== solarExplorationContext || !context.ready || context.epoch !== solarExplorationEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== solarExplorationId ||
+            context.diagram.file !== solarExplorationFile || solarExplorationOrigins.get(context.image) !== context ||
+            !validateSolarExplorationDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== solarExplorationFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isSolarExplorationP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueSolarExplorationP1Handoff(trigger, items, mode) {
+        if (!solarExplorationEnabled) return null;
+        const entry = resolveSolarExplorationP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isSolarExplorationP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        solarExplorationHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeSolarExplorationP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = solarExplorationHandoffs.get(token);
+        solarExplorationHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveSolarExplorationP1(trigger) !== handoff.entry ||
+            !isSolarExplorationP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isSolarExplorationItem(record, item) {
+        return validateSolarExplorationDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginSolarExplorationSession(trigger, items, mode) {
+        const entry = resolveSolarExplorationP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isSolarExplorationP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        solarExplorationSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getSolarExplorationSession(token) {
+        const session = solarExplorationSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveSolarExplorationP1(session.trigger);
+        if (solarExplorationSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isSolarExplorationP1Selection(entry, session.items, session.mode)) {
+            if (solarExplorationSession === session) clearSolarExplorationSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearSolarExplorationSession(token, cancelActive = false) {
+        const session = solarExplorationSession;
+        if (!session || session.token !== token) return false;
+        solarExplorationSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearSolarExplorationSessionForTrigger(trigger) {
+        return Boolean(solarExplorationSession && solarExplorationSession.trigger === trigger && clearSolarExplorationSession(solarExplorationSession.token));
+    }
+    function getSolarExplorationStopContext(trigger) {
+        return solarExplorationSession && solarExplorationSession.trigger === trigger ? getSolarExplorationSession(solarExplorationSession.token) : null;
+    }
+    function captureSolarExplorationStopPress(button) {
+        const session = solarExplorationSession;
+        solarExplorationStopPress = session && getSolarExplorationSession(session.token) ? {button, session} : null;
+    }
+    function handleSolarExplorationStopClick(button) {
+        const press = solarExplorationStopPress; solarExplorationStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(solarExplorationSession), stopped: false};
+        if (solarExplorationSession !== press.session || !getSolarExplorationSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearSolarExplorationSession(press.session.token, true)};
+    }
+    function requestSolarExplorationP1Playback(trigger, items, mode) {
+        const token = issueSolarExplorationP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showSolarExplorationP1Menu(trigger, event) {
+        if (!solarExplorationEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveSolarExplorationP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Solar System & Space Exploration 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); solarExplorationMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (solarExplorationMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveSolarExplorationP1(trigger) !== entry ||
+                !isSolarExplorationP1Selection(entry, items, mode)) return;
+            requestSolarExplorationP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.sourceText;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createSolarExplorationEntries(context) {
+        if (!context || context !== solarExplorationContext || !context.ready || context.entries.size ||
+            !validateSolarExplorationDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "solar-exploration-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1254 / 1254", pointerEvents: "none"});
+        controls.className = "solar-exploration-controls";
+        controls.hidden = true;
+        const regions = [[75,18,570,98],[765,16,1130,98],[690,98,1215,177],[92,638,554,720],[40,721,508,810],[688,638,1182,717],[687,718,1205,799],[835,846,984,927]];
+        const panelIndexes = [0,1,1,2,2,3,3,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {2:[1,2],4:[1,2],6:[1],7:[2]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area solar-exploration-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Solar System & Space Exploration 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showSolarExplorationP1Menu(button, event));
+            context.entries.add(button);
+            solarExplorationEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 8;
+    }
     // Biotechnology: renderer-owned mixed-entry source.
     const biotechnologyFile = "images/english/biotechnology-basics.png";
     const biotechnologyId = "biotechnology-basics";
@@ -44156,6 +44494,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         rocksMineralsEpoch++;
         expireRocksOverview();
         rocksOverviewEpoch++;
+        expireSolarExploration();
+        solarExplorationEpoch++;
         expireBiotechnology();
         biotechnologyEpoch++;
         expireAgricultureFood();
@@ -45154,6 +45494,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (rocksOverviewSpec.length === 1) registerRocksOverviewSource(responseRoot, diagramContainer,
             rocksOverviewSpec[0].image, rocksOverviewMatches[0]);
 
+        const solarExplorationMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === solarExplorationId || entry.file === solarExplorationFile)) : [];
+        const solarExplorationSpec = solarExplorationMatches.length === 1 && diagrams.filter(entry => entry === solarExplorationMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === solarExplorationMatches[0] && entry.spec.imageData.file === solarExplorationFile) : [];
+        if (solarExplorationSpec.length === 1) registerSolarExplorationSource(responseRoot, diagramContainer,
+            solarExplorationSpec[0].image, solarExplorationMatches[0]);
+
         const biotechnologyMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === biotechnologyId || entry.file === biotechnologyFile)) : [];
         const biotechnologySpec = biotechnologyMatches.length === 1 && diagrams.filter(entry => entry === biotechnologyMatches[0]).length === 1
@@ -45477,6 +45824,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeRocksOverviewP1Handoff, isRocksOverviewItem, beginRocksOverviewSession,
         getRocksOverviewSession, getRocksOverviewStopContext, clearRocksOverviewSessionForTrigger,
         captureRocksOverviewStopPress, handleRocksOverviewStopClick,
+        consumeSolarExplorationP1Handoff, isSolarExplorationItem, beginSolarExplorationSession,
+        getSolarExplorationSession, getSolarExplorationStopContext, clearSolarExplorationSessionForTrigger,
+        captureSolarExplorationStopPress, handleSolarExplorationStopClick,
         consumeBiotechnologyP1Handoff, isBiotechnologyItem, beginBiotechnologySession,
         getBiotechnologySession, getBiotechnologyStopContext, clearBiotechnologySessionForTrigger,
         captureBiotechnologyStopPress, handleBiotechnologyStopClick,
@@ -49961,6 +50311,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksMineralsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -50185,7 +50536,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -50199,6 +50550,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const solarExplorationAuthorization = solarExplorationHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeSolarExplorationP1Handoff(solarExplorationHandoff, trigger, items) : null;
+    if (solarExplorationHandoff !== null && (!solarExplorationAuthorization || assetFile !== "images/english/solar-system-and-space-exploration-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null)) return false;
     const rocksOverviewAuthorization = rocksOverviewHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeRocksOverviewP1Handoff(rocksOverviewHandoff, trigger, items) : null;
     if (rocksOverviewHandoff !== null && (!rocksOverviewAuthorization || assetFile !== "images/english/rocks-and-minerals-overview.png" ||
@@ -50299,7 +50654,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -50444,6 +50799,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isRecyclingImageHandoff = Boolean(recyclingImageAuthorization);
     const isRocksMineralsHandoff = Boolean(rocksMineralsAuthorization);
     const isRocksOverviewHandoff = Boolean(rocksOverviewAuthorization);
+    const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isBiotechnologyHandoff = Boolean(biotechnologyAuthorization);
     const isAgricultureFoodHandoff = Boolean(agricultureFoodAuthorization);
     const isTemperatureHeatHandoff = Boolean(temperatureHeatAuthorization);
@@ -51161,7 +51517,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -51301,7 +51657,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -51317,6 +51673,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isRecyclingImageHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) &&
                 !(isRocksMineralsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksMineralsItem(record, item)) &&
                 !(isRocksOverviewHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) &&
+                !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isBiotechnologyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) &&
                 !(isAgricultureFoodHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) &&
                 !(isTemperatureHeatHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) &&
@@ -51623,6 +51980,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const solarExplorationToken = isSolarExplorationHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginSolarExplorationSession(trigger, itemList, solarExplorationAuthorization.mode) : null;
+    if (isSolarExplorationHandoff && !solarExplorationToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Solar System & Space Exploration 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const variablesToken = isVariablesHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginVariablesSession(trigger, itemList, variablesAuthorization.mode) : null;
     if (isVariablesHandoff && !variablesToken) {
@@ -51774,7 +52139,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isPollutionWasteHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPollutionWasteSession(pollutionWasteToken))) &&
         (!isWaterPollutionConservationHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWaterPollutionConservationSession(waterPollutionConservationToken))) &&
         (!isRocksMineralsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRocksMineralsSession(rocksMineralsToken))) &&
-        (!isRocksOverviewHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRocksOverviewSession(rocksOverviewToken)));
+        (!isRocksOverviewHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRocksOverviewSession(rocksOverviewToken))) &&
+        (!isSolarExplorationHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSolarExplorationSession(solarExplorationToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -51901,6 +52267,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Rocks & Minerals Overview：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isSolarExplorationHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Solar System & Space Exploration：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -52368,7 +52741,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -56008,6 +56381,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRecyclingImageStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksMineralsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksOverviewStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureScientificDiscoveriesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
@@ -56058,6 +56432,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRecyclingImageStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksMineralsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksOverviewStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureScientificDiscoveriesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
@@ -56227,6 +56602,11 @@ function initializeEnglishTTS() {
             const rocksOverview = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleRocksOverviewStopClick(floatingStopButton);
             if (rocksOverview.handled) {
                 if (rocksOverview.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const solarExploration = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleSolarExplorationStopClick(floatingStopButton);
+            if (solarExploration.handled) {
+                if (solarExploration.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const variables = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVariablesStopClick(floatingStopButton);

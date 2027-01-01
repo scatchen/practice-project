@@ -1,4 +1,28 @@
 const imageTTSData = {
+    // Solar System and Space Exploration: image-text entries and panel menus.
+    "images/english/solar-system-and-space-exploration-basics.png": (() => {
+        const panels = [
+            [["The Solar System"], ["The solar system is made up of the Sun, eight planets, moons, and other objects."],
+             ["Sun"], ["Mercury"], ["Venus"], ["Earth"], ["Mars"], ["Jupiter"], ["Saturn"], ["Uranus"], ["Neptune"]],
+            [["The Planets"], ["Each planet is different."], ["They vary in size, temperature, and what they are made of."],
+             ["Mercury"], ["Smallest and closest to the Sun"], ["Venus"], ["Hottest planet"], ["Earth"], ["Our home"],
+             ["Mars"], ["The Red Planet"], ["Jupiter"], ["Largest planet"], ["Saturn"], ["Famous for its rings"],
+             ["Uranus"], ["Tilts on its side"], ["Neptune"], ["Farthest planet"]],
+            [["Space Exploration"], ["Humans have always dreamed of exploring space."],
+             ["We use rockets, satellites, and spaceships to learn more about our universe."],
+             ["Satellite helps us explore and communicate"], ["Satellite", false], ["helps us explore and communicate", false],
+             ["Rocket takes us to space"], ["Rocket", false], ["takes us to space", false],
+             ["Spaceship carries astronauts"], ["Spaceship", false], ["carries astronauts", false]],
+            [["Explore. Learn. Dream."], ["Space exploration helps us discover new things, protect our Earth, and imagine a brighter future."],
+             ["The universe is full of amazing things!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,group], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:text,includeInGroup:group !== false}))}));
+        return {imageId:"solar-system-and-space-exploration-basics",assetFile:"images/english/solar-system-and-space-exploration-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Rocks and Minerals Overview: image-text entries and independent footer.
     "images/english/rocks-and-minerals-overview.png": (() => {
         const panels = [
