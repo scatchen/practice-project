@@ -1,4 +1,27 @@
 const imageTTSData = {
+    // Genetics and Heredity 2: four-panel reading data.
+    "images/english/genetics-and-heredity-2.png": (() => {
+        const panels = [
+            [["Genetics & Heredity", "Genetics and Heredity"], ["Genes are the instructions for your traits."],
+             ["Genes are like a set of instructions in your body."], ["DNA", "D N A", "DNA（圖示旁）"],
+             ["DNA", "D N A", "DNA（書本）", false]],
+            [["How heredity works"], ["You get one set of genes from your mother and one set of genes from your father."],
+             ["Mom’s genes"], ["Dad’s genes"], ["You get a mix of both!"]],
+            [["Genes determine traits"], ["Genes can affect many of your traits, like eye color, hair type, and height."],
+             ["Eye color"], ["brown eyes"], ["blue eyes"], ["Hair type"], ["curly hair"], ["straight hair"],
+             ["Height"], ["taller"], ["shorter"], ["Blood type"], ["A", "letter A"], ["B", "letter B"],
+             ["AB", "A B"], ["O", "letter O"], ["Different genes, different blood types."]],
+            [["Each family is unique"], ["Genes are passed down through generations."],
+             ["That’s why family members often share similar features, but no one is exactly the same!"],
+             ["We inherit our genes, and that makes us who we are!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts,label,group], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:label || text,includeInGroup:group !== false}))}));
+        return {imageId:"genetics-and-heredity-2",assetFile:"images/english/genetics-and-heredity-2.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1312,height:1199},panels:panelData};
+    })(),
     // Genetics and Heredity: P1 omits two fragments with damaged lettering.
     "images/english/genetics-and-heredity-basics.png": (() => {
         const panels = [
