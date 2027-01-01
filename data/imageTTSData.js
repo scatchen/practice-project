@@ -1,4 +1,27 @@
 const imageTTSData = {
+    // Respiratory System: four-panel reading data.
+    "images/english/respiratory-system-basics.png": (() => {
+        const panels = [
+            [["The Respiratory System"], ["The respiratory system helps us breathe."],
+             ["It takes in oxygen and removes carbon dioxide from our bodies."], ["Breathe in... Breathe out..."]],
+            [["The Major Parts"], ["The respiratory system includes:"], ["Main parts and functions:"],
+             ["Nose and mouth (air enters)", null, "Nose and mouth（圖示）", false], ["Nose and mouth", null, "Nose and mouth（功能卡）"], ["(air enters)", "air enters"], ["Let air in."],
+             ["Trachea (windpipe)", null, "Trachea（圖示）", false], ["Trachea", null, "Trachea（功能卡）"], ["(windpipe)", "windpipe"], ["Carries air to the lungs."],
+             ["Bronchi (air tubes)", null, "Bronchi（圖示）", false], ["Bronchi", null, "Bronchi（功能卡）"], ["(air tubes)", "air tubes"], ["Branch into each lung."],
+             ["Lungs (where oxygen enters the blood)", null, "Lungs（圖示）", false], ["Lungs", null, "Lungs（功能卡）"], ["(where oxygen enters the blood)", "where oxygen enters the blood"], ["Take in oxygen and release carbon dioxide."]],
+            [["How It Works"], ["We breathe in oxygen, and breathe out carbon dioxide."], ["The oxygen goes into our blood, and the carbon dioxide leaves our body."],
+             ["Inhale (breathe in)", "Inhale, breathe in"], ["Oxygen (O₂)", "Oxygen"], ["Exhale (breathe out)", "Exhale, breathe out"], ["Carbon dioxide (CO₂)", "Carbon dioxide"],
+             ["Every breath gives your body the energy it needs!"]],
+            [["Keep Your Respiratory System Healthy"], ["You can help your respiratory system by:"], ["Breathing fresh air"], ["Exercising regularly"],
+             ["Avoiding smoking"], ["Keeping your environment clean"], ["Healthy breaths... Happy life!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts,label,group], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:label || text,includeInGroup:group !== false}))}));
+        return {imageId:"respiratory-system-basics",assetFile:"images/english/respiratory-system-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Digestive System: four-panel reading data and independent header.
     "images/english/digestive-system-basics.png": (() => {
         const panels = [

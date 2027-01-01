@@ -6172,6 +6172,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/respiratory-system-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratoryStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Respiratory System 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/digestive-system-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7829,6 +7860,10 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const respiratorySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratoryStopContext(imageTextTrigger);
+            if (respiratorySessionCheck && respiratorySessionCheck.trigger === imageTextTrigger &&
+                respiratorySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
             const digestiveSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveStopContext(imageTextTrigger);
             if (digestiveSessionCheck && digestiveSessionCheck.trigger === imageTextTrigger &&
                 digestiveSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8404,6 +8439,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRespiratorySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearDigestiveSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBodySystemsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBacVirSessionForTrigger(sequenceTrigger);
@@ -13591,6 +13627,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) return true;
@@ -40778,6 +40815,271 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 13;
     }
+    // Respiratory System: renderer-owned mixed-entry source.
+    const respiratoryFile = "images/english/respiratory-system-basics.png";
+    const respiratoryId = "respiratory-system-basics";
+    const respiratoryEnabled = true;
+    let respiratoryContext = null, respiratoryEpoch = 0;
+    const respiratoryOrigins = new WeakMap();
+    const respiratoryEntries = new WeakMap(), respiratoryHandoffs = new WeakMap();
+    let respiratoryMenuIdentity = null, respiratorySession = null, respiratoryStopPress = null;
+    function validateRespiratoryDraft(record) {
+        const expected = {"imageId":"respiratory-system-basics","assetFile":"images/english/respiratory-system-basics.png","contentType":"image-text","layout":"four-entries","transcriptStatus":"verified","coordinateStatus":"estimated","overlayRuntimeStatus":"not-tested","sourceImageDimensions":{"width":1254,"height":1254},"panels":[{"panelId":1,"readingOrder":1,"items":[{"itemId":"u1","readingOrder":1,"sourceText":"The Respiratory System","ttsText":"The Respiratory System","menuLabel":"The Respiratory System","includeInGroup":true},{"itemId":"u2","readingOrder":2,"sourceText":"The respiratory system helps us breathe.","ttsText":"The respiratory system helps us breathe.","menuLabel":"The respiratory system helps us breathe.","includeInGroup":true},{"itemId":"u3","readingOrder":3,"sourceText":"It takes in oxygen and removes carbon dioxide from our bodies.","ttsText":"It takes in oxygen and removes carbon dioxide from our bodies.","menuLabel":"It takes in oxygen and removes carbon dioxide from our bodies.","includeInGroup":true},{"itemId":"u4","readingOrder":4,"sourceText":"Breathe in... Breathe out...","ttsText":"Breathe in... Breathe out...","menuLabel":"Breathe in... Breathe out...","includeInGroup":true}]},{"panelId":2,"readingOrder":2,"items":[{"itemId":"u5","readingOrder":1,"sourceText":"The Major Parts","ttsText":"The Major Parts","menuLabel":"The Major Parts","includeInGroup":true},{"itemId":"u6","readingOrder":2,"sourceText":"The respiratory system includes:","ttsText":"The respiratory system includes:","menuLabel":"The respiratory system includes:","includeInGroup":true},{"itemId":"u7","readingOrder":3,"sourceText":"Main parts and functions:","ttsText":"Main parts and functions:","menuLabel":"Main parts and functions:","includeInGroup":true},{"itemId":"u8","readingOrder":4,"sourceText":"Nose and mouth (air enters)","ttsText":"Nose and mouth (air enters)","menuLabel":"Nose and mouth（圖示）","includeInGroup":false},{"itemId":"u9","readingOrder":5,"sourceText":"Nose and mouth","ttsText":"Nose and mouth","menuLabel":"Nose and mouth（功能卡）","includeInGroup":true},{"itemId":"u10","readingOrder":6,"sourceText":"(air enters)","ttsText":"air enters","menuLabel":"(air enters)","includeInGroup":true},{"itemId":"u11","readingOrder":7,"sourceText":"Let air in.","ttsText":"Let air in.","menuLabel":"Let air in.","includeInGroup":true},{"itemId":"u12","readingOrder":8,"sourceText":"Trachea (windpipe)","ttsText":"Trachea (windpipe)","menuLabel":"Trachea（圖示）","includeInGroup":false},{"itemId":"u13","readingOrder":9,"sourceText":"Trachea","ttsText":"Trachea","menuLabel":"Trachea（功能卡）","includeInGroup":true},{"itemId":"u14","readingOrder":10,"sourceText":"(windpipe)","ttsText":"windpipe","menuLabel":"(windpipe)","includeInGroup":true},{"itemId":"u15","readingOrder":11,"sourceText":"Carries air to the lungs.","ttsText":"Carries air to the lungs.","menuLabel":"Carries air to the lungs.","includeInGroup":true},{"itemId":"u16","readingOrder":12,"sourceText":"Bronchi (air tubes)","ttsText":"Bronchi (air tubes)","menuLabel":"Bronchi（圖示）","includeInGroup":false},{"itemId":"u17","readingOrder":13,"sourceText":"Bronchi","ttsText":"Bronchi","menuLabel":"Bronchi（功能卡）","includeInGroup":true},{"itemId":"u18","readingOrder":14,"sourceText":"(air tubes)","ttsText":"air tubes","menuLabel":"(air tubes)","includeInGroup":true},{"itemId":"u19","readingOrder":15,"sourceText":"Branch into each lung.","ttsText":"Branch into each lung.","menuLabel":"Branch into each lung.","includeInGroup":true},{"itemId":"u20","readingOrder":16,"sourceText":"Lungs (where oxygen enters the blood)","ttsText":"Lungs (where oxygen enters the blood)","menuLabel":"Lungs（圖示）","includeInGroup":false},{"itemId":"u21","readingOrder":17,"sourceText":"Lungs","ttsText":"Lungs","menuLabel":"Lungs（功能卡）","includeInGroup":true},{"itemId":"u22","readingOrder":18,"sourceText":"(where oxygen enters the blood)","ttsText":"where oxygen enters the blood","menuLabel":"(where oxygen enters the blood)","includeInGroup":true},{"itemId":"u23","readingOrder":19,"sourceText":"Take in oxygen and release carbon dioxide.","ttsText":"Take in oxygen and release carbon dioxide.","menuLabel":"Take in oxygen and release carbon dioxide.","includeInGroup":true}]},{"panelId":3,"readingOrder":3,"items":[{"itemId":"u24","readingOrder":1,"sourceText":"How It Works","ttsText":"How It Works","menuLabel":"How It Works","includeInGroup":true},{"itemId":"u25","readingOrder":2,"sourceText":"We breathe in oxygen, and breathe out carbon dioxide.","ttsText":"We breathe in oxygen, and breathe out carbon dioxide.","menuLabel":"We breathe in oxygen, and breathe out carbon dioxide.","includeInGroup":true},{"itemId":"u26","readingOrder":3,"sourceText":"The oxygen goes into our blood, and the carbon dioxide leaves our body.","ttsText":"The oxygen goes into our blood, and the carbon dioxide leaves our body.","menuLabel":"The oxygen goes into our blood, and the carbon dioxide leaves our body.","includeInGroup":true},{"itemId":"u27","readingOrder":4,"sourceText":"Inhale (breathe in)","ttsText":"Inhale, breathe in","menuLabel":"Inhale (breathe in)","includeInGroup":true},{"itemId":"u28","readingOrder":5,"sourceText":"Oxygen (O₂)","ttsText":"Oxygen","menuLabel":"Oxygen (O₂)","includeInGroup":true},{"itemId":"u29","readingOrder":6,"sourceText":"Exhale (breathe out)","ttsText":"Exhale, breathe out","menuLabel":"Exhale (breathe out)","includeInGroup":true},{"itemId":"u30","readingOrder":7,"sourceText":"Carbon dioxide (CO₂)","ttsText":"Carbon dioxide","menuLabel":"Carbon dioxide (CO₂)","includeInGroup":true},{"itemId":"u31","readingOrder":8,"sourceText":"Every breath gives your body the energy it needs!","ttsText":"Every breath gives your body the energy it needs!","menuLabel":"Every breath gives your body the energy it needs!","includeInGroup":true}]},{"panelId":4,"readingOrder":4,"items":[{"itemId":"u32","readingOrder":1,"sourceText":"Keep Your Respiratory System Healthy","ttsText":"Keep Your Respiratory System Healthy","menuLabel":"Keep Your Respiratory System Healthy","includeInGroup":true},{"itemId":"u33","readingOrder":2,"sourceText":"You can help your respiratory system by:","ttsText":"You can help your respiratory system by:","menuLabel":"You can help your respiratory system by:","includeInGroup":true},{"itemId":"u34","readingOrder":3,"sourceText":"Breathing fresh air","ttsText":"Breathing fresh air","menuLabel":"Breathing fresh air","includeInGroup":true},{"itemId":"u35","readingOrder":4,"sourceText":"Exercising regularly","ttsText":"Exercising regularly","menuLabel":"Exercising regularly","includeInGroup":true},{"itemId":"u36","readingOrder":5,"sourceText":"Avoiding smoking","ttsText":"Avoiding smoking","menuLabel":"Avoiding smoking","includeInGroup":true},{"itemId":"u37","readingOrder":6,"sourceText":"Keeping your environment clean","ttsText":"Keeping your environment clean","menuLabel":"Keeping your environment clean","includeInGroup":true},{"itemId":"u38","readingOrder":7,"sourceText":"Healthy breaths... Happy life!","ttsText":"Healthy breaths... Happy life!","menuLabel":"Healthy breaths... Happy life!","includeInGroup":true}]}]};
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[respiratoryFile]) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === respiratoryFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === respiratoryId || imageTTSData[k].assetFile === respiratoryFile));
+        return identities.length === 1 && identities[0] === respiratoryFile && JSON.stringify(record) === JSON.stringify(expected);
+    }
+    function expireRespiratory() {
+        const context = respiratoryContext;
+        if (!context) return;
+        if (respiratorySession && respiratorySession.context === context)
+            clearRespiratorySession(respiratorySession.token, true);
+        respiratoryContext = null;
+        respiratoryOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            respiratoryEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerRespiratorySource(root, container, image, diagram) {
+        if (!respiratoryEnabled || typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === respiratoryId || item.file === respiratoryFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[respiratoryFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== respiratoryId ||
+            diagram.file !== respiratoryFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== respiratoryFile ||
+            !validateRespiratoryDraft(record)) return false;
+        expireRespiratory();
+        const epoch = respiratoryEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => respiratoryContext === context && epoch === respiratoryEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === respiratoryFile && respiratoryOrigins.get(image) === context &&
+            validateRespiratoryDraft(record);
+        const inspect = records => {
+            if (respiratoryContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireRespiratory();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireRespiratory(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createRespiratoryEntries(context)) expireRespiratory();
+        };
+        context.error = () => { if (respiratoryContext === context) expireRespiratory(); };
+        context.observer = new MutationObserver(inspect);
+        respiratoryContext = context;
+        respiratoryOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return respiratoryContext === context;
+    }
+    function resolveRespiratoryP1(trigger) {
+        const context = respiratoryContext, entry = trigger && respiratoryEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireRespiratory(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === respiratoryId || item.file === respiratoryFile)) : [];
+        if (context !== respiratoryContext || !context.ready || context.epoch !== respiratoryEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== respiratoryId ||
+            context.diagram.file !== respiratoryFile || respiratoryOrigins.get(context.image) !== context ||
+            !validateRespiratoryDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== respiratoryFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isRespiratoryP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueRespiratoryP1Handoff(trigger, items, mode) {
+        if (!respiratoryEnabled) return null;
+        const entry = resolveRespiratoryP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isRespiratoryP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        respiratoryHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeRespiratoryP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = respiratoryHandoffs.get(token);
+        respiratoryHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveRespiratoryP1(trigger) !== handoff.entry ||
+            !isRespiratoryP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isRespiratoryItem(record, item) {
+        return validateRespiratoryDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginRespiratorySession(trigger, items, mode) {
+        const entry = resolveRespiratoryP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isRespiratoryP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        respiratorySession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getRespiratorySession(token) {
+        const session = respiratorySession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveRespiratoryP1(session.trigger);
+        if (respiratorySession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isRespiratoryP1Selection(entry, session.items, session.mode)) {
+            if (respiratorySession === session) clearRespiratorySession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearRespiratorySession(token, cancelActive = false) {
+        const session = respiratorySession;
+        if (!session || session.token !== token) return false;
+        respiratorySession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearRespiratorySessionForTrigger(trigger) {
+        return Boolean(respiratorySession && respiratorySession.trigger === trigger && clearRespiratorySession(respiratorySession.token));
+    }
+    function getRespiratoryStopContext(trigger) {
+        return respiratorySession && respiratorySession.trigger === trigger ? getRespiratorySession(respiratorySession.token) : null;
+    }
+    function captureRespiratoryStopPress(button) {
+        const session = respiratorySession;
+        respiratoryStopPress = session && getRespiratorySession(session.token) ? {button, session} : null;
+    }
+    function handleRespiratoryStopClick(button) {
+        const press = respiratoryStopPress; respiratoryStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(respiratorySession), stopped: false};
+        if (respiratorySession !== press.session || !getRespiratorySession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearRespiratorySession(press.session.token, true)};
+    }
+    function requestRespiratoryP1Playback(trigger, items, mode) {
+        const token = issueRespiratoryP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showRespiratoryP1Menu(trigger, event) {
+        if (!respiratoryEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveRespiratoryP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Respiratory System 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); respiratoryMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (respiratoryMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveRespiratoryP1(trigger) !== entry ||
+                !isRespiratoryP1Selection(entry, items, mode)) return;
+            requestRespiratoryP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createRespiratoryEntries(context) {
+        if (!context || context !== respiratoryContext || !context.ready || context.entries.size ||
+            !validateRespiratoryDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "respiratory-system-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1254 / 1254", pointerEvents: "none"});
+        controls.className = "respiratory-system-controls";
+        controls.hidden = true;
+        const regions = [[275,171,610,365],[410,366,582,493],[655,25,1064,105],
+            [1030,200,1218,285],[1030,285,1218,370],[1030,370,1218,458],[1030,458,1218,582],
+            [30,633,450,713],[40,718,570,833],[32,842,310,925],[322,842,605,925],
+            [195,1100,590,1198],[645,633,1228,715],[711,770,1045,947],[1053,817,1215,969]];
+        const panelIndexes = [0,0,1,1,1,1,1,2,2,2,2,2,3,3,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {1:[3],3:[4,6],4:[8,10],5:[12,14],6:[16,18],8:[1,2],9:[3,4],10:[5,6],11:[7],13:[2,3,4,5],14:[6]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area respiratory-system-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Respiratory System 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showRespiratoryP1Menu(button, event));
+            context.entries.add(button);
+            respiratoryEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 15;
+    }
     // BodySystems: renderer-owned mixed-entry source.
     const bodySystemsFile = "images/english/human-body-systems-basics.png";
     const bodySystemsId = "human-body-systems-basics";
@@ -47172,6 +47474,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         geneticsHeredityEpoch++;
         expireDigestiveSource();
         digestiveEpoch++;
+        expireRespiratory();
+        respiratoryEpoch++;
         expireBodySystems();
         bodySystemsEpoch++;
         expireBacVir();
@@ -48209,6 +48513,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             if (specs.length === 1) registerDigestiveSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
         }
 
+        if (respiratoryEnabled) {
+            const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+                (entry.id === respiratoryId || entry.file === respiratoryFile)) : [];
+            const specs = matches.length === 1 && diagrams.filter(entry => entry === matches[0]).length === 1
+                ? renderedSpecs.filter(entry => entry.spec.diagram === matches[0] && entry.spec.imageData.file === respiratoryFile) : [];
+            if (specs.length === 1) registerRespiratorySource(responseRoot, diagramContainer, specs[0].image, matches[0]);
+        }
+
         const bodySystemsMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === bodySystemsId || entry.file === bodySystemsFile)) : [];
         const bodySystemsSpec = bodySystemsMatches.length === 1 && diagrams.filter(entry => entry === bodySystemsMatches[0]).length === 1
@@ -48576,6 +48888,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
         getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
         captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
+        consumeRespiratoryP1Handoff, isRespiratoryItem, beginRespiratorySession,
+        getRespiratorySession, getRespiratoryStopContext, clearRespiratorySessionForTrigger,
+        captureRespiratoryStopPress, handleRespiratoryStopClick,
         consumeDigestiveP1Handoff, isDigestiveItem, beginDigestiveSession,
         getDigestiveSession, getDigestiveStopContext, clearDigestiveSessionForTrigger,
         captureDigestiveStopPress, handleDigestiveStopClick,
@@ -53081,6 +53396,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -53311,7 +53627,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -53325,6 +53641,9 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const respiratoryAuthorization = respiratoryHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeRespiratoryP1Handoff(respiratoryHandoff, trigger, items) : null;
+    if (respiratoryHandoff !== null && (!respiratoryAuthorization || assetFile !== "images/english/respiratory-system-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null)) return false;
     const digestiveAuthorization = digestiveHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeDigestiveP1Handoff(digestiveHandoff, trigger, items) : null;
     if (digestiveHandoff !== null && (!digestiveAuthorization || assetFile !== "images/english/digestive-system-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null)) return false;
@@ -53460,7 +53779,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -53608,6 +53927,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
+    const isRespiratoryHandoff = Boolean(respiratoryAuthorization);
     const isDigestiveHandoff = Boolean(digestiveAuthorization);
     const isBodySystemsHandoff = Boolean(bodySystemsAuthorization);
     const isBacVirHandoff = Boolean(bacVirAuthorization);
@@ -54331,7 +54651,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -54472,7 +54792,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -54491,6 +54811,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
+                !(isRespiratoryHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) &&
                 !(isDigestiveHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) &&
                 !(isBodySystemsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) &&
                 !(isBacVirHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBacVirItem(record, item)) &&
@@ -54827,6 +55148,13 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const respiratoryToken = isRespiratoryHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginRespiratorySession(trigger, itemList, respiratoryAuthorization.mode) : null;
+    if (isRespiratoryHandoff && !respiratoryToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Respiratory System 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls(); return false;
+    }
     const digestiveToken = isDigestiveHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginDigestiveSession(trigger, itemList, digestiveAuthorization.mode) : null;
     if (isDigestiveHandoff && !digestiveToken) {
@@ -55035,7 +55363,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isCellsOrgHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getCellsOrgSession(cellsOrgToken))) &&
         (!isBacVirHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirSession(bacVirToken))) &&
         (!isBodySystemsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBodySystemsSession(bodySystemsToken))) &&
-        (!isDigestiveHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveSession(digestiveToken)));
+        (!isDigestiveHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveSession(digestiveToken))) &&
+        (!isRespiratoryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratorySession(respiratoryToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -55186,6 +55515,12 @@ function speakEnglishImageTTSImageTextSequence(
             setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
+        }
+        if (isRespiratoryHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Respiratory System：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls(); return false;
         }
         if (isDigestiveHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
@@ -55693,7 +56028,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -59336,6 +59671,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRespiratoryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDigestiveStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBacVirStopPress(floatingStopButton);
@@ -59395,6 +59731,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRespiratoryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDigestiveStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBacVirStopPress(floatingStopButton);
@@ -59586,6 +59923,10 @@ function initializeEnglishTTS() {
             if (geneticsHeredity.handled) {
                 if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
+            }
+            const respiratory = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleRespiratoryStopClick(floatingStopButton);
+            if (respiratory.handled) {
+                if (respiratory.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
             }
             const digestive = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleDigestiveStopClick(floatingStopButton);
             if (digestive.handled) {
