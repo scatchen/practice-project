@@ -1,4 +1,27 @@
 const imageTTSData = {
+    // Gravity and Orbits: image-text entries and panel menus.
+    "images/english/gravity-and-orbits-basics.png": (() => {
+        const panels = [
+            [["Gravity and Orbits"], ["Gravity is a force that pulls objects toward each other."],
+             ["It keeps planets in orbit around the Sun, and it also holds moons in orbit around planets."],
+             ["Gravity keeps our solar system together!"]],
+            [["Planets Orbit the Sun"], ["The Sun’s gravity pulls the planets, keeping them in orbit."],
+             ["The closer a planet is to the Sun, the stronger the gravity and the faster it moves."],
+             ["Mercury"], ["Venus"], ["Earth"], ["Mars"], ["Jupiter"], ["Saturn"], ["Uranus"], ["Neptune"],
+             ["The Sun’s gravity creates the orbits of the planets."]],
+            [["Moons Orbit Planets"], ["Moons are pulled by the gravity of their planets."],
+             ["This keeps them in orbit, just like planets orbit the Sun."], ["Earth"], ["Moon"],
+             ["The Moon orbits Earth because of gravity!"]],
+            [["Gravity Keeps Things in Orbit"], ["From planets to moons, and even artificial satellites, gravity is always at work."],
+             ["It keeps objects moving in curved paths called orbits."], ["Gravity makes the universe move in harmony!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:text,includeInGroup:true}))}));
+        return {imageId:"gravity-and-orbits-basics",assetFile:"images/english/gravity-and-orbits-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Solar System and Space Exploration: image-text entries and panel menus.
     "images/english/solar-system-and-space-exploration-basics.png": (() => {
         const panels = [
