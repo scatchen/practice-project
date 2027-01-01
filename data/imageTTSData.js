@@ -1,4 +1,23 @@
 const imageTTSData = {
+    // Famous Scientists: trusted image-text entries.
+    "images/english/famous-scientists-basics.png": (() => {
+        const panels = [
+            [["Newton", "Newton", true], ["Gravity", "Gravity", true]],
+            [["Marie Curie", "Marie Curie", true], ["Radioactivity", "Radioactivity", true]],
+            [["Einstein", "Einstein", true], ["Relativity", "Relativity", true],
+                ["E = mc²", "E equals m c squared.", true], ["Space", "Space", true],
+                ["Time", "Time", true], ["Energy", "Energy", true]],
+            [["Alexander Fleming", "Alexander Fleming", true], ["Penicillin", "Penicillin", true],
+                ["Helps\nfight\nbacteria", "Helps fight bacteria", true], ["Penicillin", "Penicillin", false]]
+        ];
+        let nextId = 1;
+        return {imageId: "famous-scientists-basics", assetFile: "images/english/famous-scientists-basics.png",
+            contentType: "image-text", layout: "four-entries", transcriptStatus: "verified",
+            coordinateStatus: "estimated", overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254},
+            panels: panels.map((items, index) => ({panelId: index + 1, readingOrder: index + 1,
+                items: items.map(([sourceText, ttsText, includeInGroup], i) => ({itemId: "u" + nextId++,
+                    readingOrder: i + 1, sourceText, ttsText, includeInGroup}))}))};
+    })(),
     // Discoveries and Innovation: trusted image-text entries.
     "images/english/scientific-discoveries-and-innovation-basics.png": (() => {
         const panels = [
