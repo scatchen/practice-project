@@ -1,4 +1,28 @@
 const imageTTSData = {
+    // Digestive System: four-panel reading data and independent header.
+    "images/english/digestive-system-basics.png": (() => {
+        const panels = [
+            [["Food enters the body"], ["You eat food, and it goes through your mouth, esophagus and into your stomach."],
+             ["Yummy!"], ["Mouth"], ["Esophagus"], ["Stomach"]],
+            [["Digestion and absorption"], ["The stomach breaks down food with strong acid."],
+             ["Then, nutrients are absorbed in the small intestine."], ["Stomach"], ["Stomach acid helps break down food."],
+             ["Small intestine"], ["Nutrients are absorbed into your blood."]],
+            [["Water absorption and waste"], ["The large intestine absorbs water and forms solid waste."],
+             ["Good for my body!"], ["Large intestine"], ["Water is absorbed here."], ["Rectum"],
+             ["Waste leaves your body as poop."]],
+            [["A healthy digestive system"], ["It keeps your body healthy and gives you energy."],
+             ["Eat nutritious food, drink water and be active!"], ["Healthy food = more energy!", "Healthy food equals more energy!"],
+             ["Eat fruits and vegetables"], ["Drink water"], ["Exercise regularly"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:[{itemId:"u"+id,readingOrder:1,
+            sourceText:"Food → Nutrients → Energy",ttsText:"Food to nutrients to energy",menuLabel:"Food → Nutrients → Energy",includeInGroup:false}]};
+        return {imageId:"digestive-system-basics",assetFile:"images/english/digestive-system-basics.png",
+            contentType:"image-text",layout:"four-entries-and-header",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData,header};
+    })(),
     // Human Body Systems: four-panel reading data.
     "images/english/human-body-systems-basics.png": (() => {
         const panels = [
