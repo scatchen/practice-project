@@ -1,4 +1,28 @@
 const imageTTSData = {
+    // Bacteria and Viruses: four-panel reading data.
+    "images/english/bacteria-and-viruses-basics.png": (() => {
+        const panels = [
+            [["What are they?"], ["Bacteria and viruses are both microscopic organisms."],
+             ["They are so small that we cannot see them with our eyes."], ["They are really tiny!"], ["(microscopic)"]],
+            [["The differences"], ["Bacteria"], ["Living things"], ["Have a cell structure"],
+             ["Can reproduce on their own"], ["Bacterium"], ["(e.g., E. coli)", "for example E. coli"],
+             ["Viruses"], ["Not living things"], ["No cell structure"], ["Need a host to reproduce"],
+             ["Virus"], ["(e.g., influenza virus)", "for example influenza virus"]],
+            [["How they affect us"], ["Bacteria"], ["Can be helpful"], ["(e.g., good bacteria in our gut)", "for example good bacteria in our gut"],
+             ["Can also cause disease"], ["(e.g., strep throat)", "for example strep throat"], ["Good bacteria help our digestion!"],
+             ["Viruses"], ["Can cause diseases"], ["(e.g., cold, flu, COVID-19)", "for example cold, flu, COVID nineteen"],
+             ["Spread from person to person or through the environment"], ["Stay healthy and wash your hands!"]],
+            [["Remember"], ["Bacteria = living, with cell structure, can reproduce.", "Bacteria equals living, with cell structure, can reproduce."],
+             ["Viruses = not living, no cell structure, need a host to reproduce.", "Viruses equals not living, no cell structure, need a host to reproduce."],
+             ["Small but important!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:text,includeInGroup:true}))}));
+        return {imageId:"bacteria-and-viruses-basics",assetFile:"images/english/bacteria-and-viruses-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Cells and Cell Organelles: four-panel reading data.
     "images/english/cells-and-cell-organelles-basics.png": (() => {
         const panels = [
