@@ -6141,6 +6141,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/genetics-and-heredity-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGeneticsHeredityStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Genetics & Heredity 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/biotechnology-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7606,6 +7637,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const geneticsHereditySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGeneticsHeredityStopContext(imageTextTrigger);
+            if (geneticsHereditySessionCheck && geneticsHereditySessionCheck.trigger === imageTextTrigger &&
+                geneticsHereditySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const biotechnologySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBiotechnologyStopContext(imageTextTrigger);
             if (biotechnologySessionCheck && biotechnologySessionCheck.trigger === imageTextTrigger &&
                 biotechnologySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8146,6 +8183,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRocksOverviewSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBiotechnologySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearAgricultureFoodSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearTemperatureHeatSessionForTrigger(sequenceTrigger);
@@ -13326,6 +13364,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return true;
@@ -39933,6 +39972,314 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 12;
     }
+    // GeneticsHeredity: renderer-owned mixed-entry source.
+    const geneticsHeredityFile = "images/english/genetics-and-heredity-basics.png";
+    const geneticsHeredityId = "genetics-and-heredity-basics";
+    const geneticsHeredityEnabled = true;
+    let geneticsHeredityContext = null, geneticsHeredityEpoch = 0;
+    const geneticsHeredityOrigins = new WeakMap();
+    const geneticsHeredityEntries = new WeakMap(), geneticsHeredityHandoffs = new WeakMap();
+    let geneticsHeredityMenuIdentity = null, geneticsHereditySession = null, geneticsHeredityStopPress = null;
+    function validateGeneticsHeredityDraft(record) {
+        const expected = [
+            [["Genetics & Heredity", "Genetics and Heredity"],
+             ["Genes are small pieces of DNA that carry information about our traits."],
+             ["Genes make us unique!"], ["DNA"], ["eye color"], ["hair type"], ["height"], ["other traits"]],
+            [["We inherit genes from our parents"], ["Each parent gives us one set of genes, so we get a mix of traits from both."],
+             ["Father (genes)"], ["Mother (genes)"], ["Child (a mix of genes)"],
+             ["That’s why siblings can look different, even though they have the same parents!"]],
+            [["Genes can be dominant or recessive"],
+             ["Some traits are dominant (show up easily), while others are recessive (only show up if two are present)."],
+             ["Let’s look at an example:"], ["Eye color"],
+             ["B = brown eyes (dominant)", "capital B equals brown eyes, dominant"],
+             ["b = blue eyes (recessive)", "lowercase b equals blue eyes, recessive"],
+             ["B", "capital B", "B（上方）"], ["b", "lowercase b", "b（上方）"],
+             ["B", "capital B", "B（左側）"], ["b", "lowercase b", "b（左側）"],
+             ["BB (brown)", "capital B capital B, brown"],
+             ["Bb (brown)", "capital B lowercase b, brown", "Bb (brown)（右上）"],
+             ["Bb (brown)", "capital B lowercase b, brown", "Bb (brown)（左下）"],
+             ["bb (blue)", "lowercase b lowercase b, blue"],
+             ["So, even if a child gets a recessive gene, the dominant gene can still show the trait."]],
+            [["Genetics helps us understand life"],
+             ["Heredity explains why living things have similar traits within families, and also why there is variety in the world."],
+             ["From tiny genes to big possibilities!"], ["Family similarities"], ["Individual differences"],
+             ["Healthy plants and animals"], ["Better health and medicine"]]
+        ];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[geneticsHeredityFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== geneticsHeredityId || record.assetFile !== geneticsHeredityFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1448 ||
+            record.sourceImageDimensions.height !== 1086 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === geneticsHeredityFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === geneticsHeredityId || imageTTSData[k].assetFile === geneticsHeredityFile));
+        if (identities.length !== 1 || identities[0] !== geneticsHeredityFile) return false;
+        let id = 1;
+        const validPanels = expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "menuLabel", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === (text[1] || text[0]) && item.menuLabel === (text[2] || text[0]) && item.includeInGroup === true;
+                });
+        });
+        return validPanels;
+    }
+    function expireGeneticsHeredity() {
+        const context = geneticsHeredityContext;
+        if (!context) return;
+        if (geneticsHereditySession && geneticsHereditySession.context === context)
+            clearGeneticsHereditySession(geneticsHereditySession.token, true);
+        geneticsHeredityContext = null;
+        geneticsHeredityOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            geneticsHeredityEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerGeneticsHereditySource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === geneticsHeredityId || item.file === geneticsHeredityFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[geneticsHeredityFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== geneticsHeredityId ||
+            diagram.file !== geneticsHeredityFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== geneticsHeredityFile ||
+            !validateGeneticsHeredityDraft(record)) return false;
+        expireGeneticsHeredity();
+        const epoch = geneticsHeredityEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => geneticsHeredityContext === context && epoch === geneticsHeredityEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === geneticsHeredityFile && geneticsHeredityOrigins.get(image) === context &&
+            validateGeneticsHeredityDraft(record);
+        const inspect = records => {
+            if (geneticsHeredityContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireGeneticsHeredity();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1448 || image.naturalHeight !== 1086) { expireGeneticsHeredity(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createGeneticsHeredityEntries(context)) expireGeneticsHeredity();
+        };
+        context.error = () => { if (geneticsHeredityContext === context) expireGeneticsHeredity(); };
+        context.observer = new MutationObserver(inspect);
+        geneticsHeredityContext = context;
+        geneticsHeredityOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return geneticsHeredityContext === context;
+    }
+    function resolveGeneticsHeredityP1(trigger) {
+        const context = geneticsHeredityContext, entry = trigger && geneticsHeredityEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireGeneticsHeredity(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === geneticsHeredityId || item.file === geneticsHeredityFile)) : [];
+        if (context !== geneticsHeredityContext || !context.ready || context.epoch !== geneticsHeredityEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== geneticsHeredityId ||
+            context.diagram.file !== geneticsHeredityFile || geneticsHeredityOrigins.get(context.image) !== context ||
+            !validateGeneticsHeredityDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== geneticsHeredityFile || !context.image.complete ||
+            context.image.naturalWidth !== 1448 || context.image.naturalHeight !== 1086 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isGeneticsHeredityP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueGeneticsHeredityP1Handoff(trigger, items, mode) {
+        if (!geneticsHeredityEnabled) return null;
+        const entry = resolveGeneticsHeredityP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isGeneticsHeredityP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        geneticsHeredityHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeGeneticsHeredityP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = geneticsHeredityHandoffs.get(token);
+        geneticsHeredityHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveGeneticsHeredityP1(trigger) !== handoff.entry ||
+            !isGeneticsHeredityP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isGeneticsHeredityItem(record, item) {
+        return validateGeneticsHeredityDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginGeneticsHereditySession(trigger, items, mode) {
+        const entry = resolveGeneticsHeredityP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isGeneticsHeredityP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        geneticsHereditySession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getGeneticsHereditySession(token) {
+        const session = geneticsHereditySession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveGeneticsHeredityP1(session.trigger);
+        if (geneticsHereditySession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isGeneticsHeredityP1Selection(entry, session.items, session.mode)) {
+            if (geneticsHereditySession === session) clearGeneticsHereditySession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearGeneticsHereditySession(token, cancelActive = false) {
+        const session = geneticsHereditySession;
+        if (!session || session.token !== token) return false;
+        geneticsHereditySession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearGeneticsHereditySessionForTrigger(trigger) {
+        return Boolean(geneticsHereditySession && geneticsHereditySession.trigger === trigger && clearGeneticsHereditySession(geneticsHereditySession.token));
+    }
+    function getGeneticsHeredityStopContext(trigger) {
+        return geneticsHereditySession && geneticsHereditySession.trigger === trigger ? getGeneticsHereditySession(geneticsHereditySession.token) : null;
+    }
+    function captureGeneticsHeredityStopPress(button) {
+        const session = geneticsHereditySession;
+        geneticsHeredityStopPress = session && getGeneticsHereditySession(session.token) ? {button, session} : null;
+    }
+    function handleGeneticsHeredityStopClick(button) {
+        const press = geneticsHeredityStopPress; geneticsHeredityStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(geneticsHereditySession), stopped: false};
+        if (geneticsHereditySession !== press.session || !getGeneticsHereditySession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearGeneticsHereditySession(press.session.token, true)};
+    }
+    function requestGeneticsHeredityP1Playback(trigger, items, mode) {
+        const token = issueGeneticsHeredityP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showGeneticsHeredityP1Menu(trigger, event) {
+        if (!geneticsHeredityEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveGeneticsHeredityP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1448)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1086)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1448) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1086) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Genetics & Heredity 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); geneticsHeredityMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (geneticsHeredityMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveGeneticsHeredityP1(trigger) !== entry ||
+                !isGeneticsHeredityP1Selection(entry, items, mode)) return;
+            requestGeneticsHeredityP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton(entry.panel.panelId === 1 ? "🔊 朗讀本格（可辨識文字）" : "🔊 朗讀本格", entry.panel.panelId === 1 ? "🔊 朗讀本格（可辨識文字）" : "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createGeneticsHeredityEntries(context) {
+        if (!context || context !== geneticsHeredityContext || !context.ready || context.entries.size ||
+            !validateGeneticsHeredityDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "genetics-heredity-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1448 / 1086", pointerEvents: "none"});
+        controls.className = "genetics-heredity-controls";
+        controls.hidden = true;
+        const regions = [[25,15,700,110],[44,112,425,247],[542,110,704,249],[139,338,405,515],[750,17,1414,110],[1183,125,1425,321],[34,555,695,691],[46,699,235,795],[255,696,692,797],[275,847,473,1015],[504,830,695,995],[754,557,1416,650],[770,729,1005,823]];
+        const panelIndexes = [0,0,0,0,1,1,2,2,2,2,2,3,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {1:[1],2:[2],3:[4,5,6,7],5:[5],7:[2],8:[3,4,5],9:[6,7,8,9,10,11,12,13],10:[14],12:[2]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area genetics-heredity-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Genetics & Heredity 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1448*100)+"%", top: (bounds[1]/1086*100)+"%",
+                width: ((bounds[2]-bounds[0])/1448*100)+"%", height: ((bounds[3]-bounds[1])/1086*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showGeneticsHeredityP1Menu(button, event));
+            context.entries.add(button);
+            geneticsHeredityEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 13;
+    }
     // Biotechnology: renderer-owned mixed-entry source.
     const biotechnologyFile = "images/english/biotechnology-basics.png";
     const biotechnologyId = "biotechnology-basics";
@@ -44835,6 +45182,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         solarExplorationEpoch++;
         expireGravityOrbits();
         gravityOrbitsEpoch++;
+        expireGeneticsHeredity();
+        geneticsHeredityEpoch++;
         expireBiotechnology();
         biotechnologyEpoch++;
         expireAgricultureFood();
@@ -45847,6 +46196,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (gravityOrbitsSpec.length === 1) registerGravityOrbitsSource(responseRoot, diagramContainer,
             gravityOrbitsSpec[0].image, gravityOrbitsMatches[0]);
 
+        const geneticsHeredityMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === geneticsHeredityId || entry.file === geneticsHeredityFile)) : [];
+        const geneticsHereditySpec = geneticsHeredityMatches.length === 1 && diagrams.filter(entry => entry === geneticsHeredityMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === geneticsHeredityMatches[0] && entry.spec.imageData.file === geneticsHeredityFile) : [];
+        if (geneticsHereditySpec.length === 1) registerGeneticsHereditySource(responseRoot, diagramContainer,
+            geneticsHereditySpec[0].image, geneticsHeredityMatches[0]);
+
         const biotechnologyMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === biotechnologyId || entry.file === biotechnologyFile)) : [];
         const biotechnologySpec = biotechnologyMatches.length === 1 && diagrams.filter(entry => entry === biotechnologyMatches[0]).length === 1
@@ -46176,6 +46532,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGravityOrbitsP1Handoff, isGravityOrbitsItem, beginGravityOrbitsSession,
         getGravityOrbitsSession, getGravityOrbitsStopContext, clearGravityOrbitsSessionForTrigger,
         captureGravityOrbitsStopPress, handleGravityOrbitsStopClick,
+        consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
+        getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
+        captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
         consumeBiotechnologyP1Handoff, isBiotechnologyItem, beginBiotechnologySession,
         getBiotechnologySession, getBiotechnologyStopContext, clearBiotechnologySessionForTrigger,
         captureBiotechnologyStopPress, handleBiotechnologyStopClick,
@@ -50662,6 +51021,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -50886,7 +51246,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -50900,6 +51260,10 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const geneticsHeredityAuthorization = geneticsHeredityHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeGeneticsHeredityP1Handoff(geneticsHeredityHandoff, trigger, items) : null;
+    if (geneticsHeredityHandoff !== null && (!geneticsHeredityAuthorization || assetFile !== "images/english/genetics-and-heredity-basics.png" ||
+        selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null)) return false;
     const gravityOrbitsAuthorization = gravityOrbitsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeGravityOrbitsP1Handoff(gravityOrbitsHandoff, trigger, items) : null;
     if (gravityOrbitsHandoff !== null && (!gravityOrbitsAuthorization || assetFile !== "images/english/gravity-and-orbits-basics.png" ||
@@ -51008,7 +51372,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -51155,6 +51519,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isRocksOverviewHandoff = Boolean(rocksOverviewAuthorization);
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
+    const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
     const isBiotechnologyHandoff = Boolean(biotechnologyAuthorization);
     const isAgricultureFoodHandoff = Boolean(agricultureFoodAuthorization);
     const isTemperatureHeatHandoff = Boolean(temperatureHeatAuthorization);
@@ -51872,7 +52237,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -52012,7 +52377,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -52030,6 +52395,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isRocksOverviewHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRocksOverviewItem(record, item)) &&
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
+                !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
                 !(isBiotechnologyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) &&
                 !(isAgricultureFoodHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isAgricultureFoodItem(record, item)) &&
                 !(isTemperatureHeatHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isTemperatureHeatItem(record, item)) &&
@@ -52352,6 +52718,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const geneticsHeredityToken = isGeneticsHeredityHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginGeneticsHereditySession(trigger, itemList, geneticsHeredityAuthorization.mode) : null;
+    if (isGeneticsHeredityHandoff && !geneticsHeredityToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Genetics & Heredity 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const variablesToken = isVariablesHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginVariablesSession(trigger, itemList, variablesAuthorization.mode) : null;
     if (isVariablesHandoff && !variablesToken) {
@@ -52505,7 +52879,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isRocksMineralsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRocksMineralsSession(rocksMineralsToken))) &&
         (!isRocksOverviewHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRocksOverviewSession(rocksOverviewToken))) &&
         (!isSolarExplorationHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSolarExplorationSession(solarExplorationToken))) &&
-        (!isGravityOrbitsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGravityOrbitsSession(gravityOrbitsToken)));
+        (!isGravityOrbitsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGravityOrbitsSession(gravityOrbitsToken))) &&
+        (!isGeneticsHeredityHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getGeneticsHereditySession(geneticsHeredityToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -52646,6 +53021,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Gravity & Orbits：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isGeneticsHeredityHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -53113,7 +53495,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -56755,6 +57137,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksOverviewStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureScientificDiscoveriesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
@@ -56807,6 +57190,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRocksOverviewStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureScientificDiscoveriesStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBiotechnologyStopPress(floatingStopButton);
@@ -56986,6 +57370,11 @@ function initializeEnglishTTS() {
             const gravityOrbits = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleGravityOrbitsStopClick(floatingStopButton);
             if (gravityOrbits.handled) {
                 if (gravityOrbits.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const geneticsHeredity = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleGeneticsHeredityStopClick(floatingStopButton);
+            if (geneticsHeredity.handled) {
+                if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const variables = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVariablesStopClick(floatingStopButton);

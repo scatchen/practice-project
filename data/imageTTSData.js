@@ -1,4 +1,37 @@
 const imageTTSData = {
+    // Genetics and Heredity: P1 omits two fragments with damaged lettering.
+    "images/english/genetics-and-heredity-basics.png": (() => {
+        const panels = [
+            [["Genetics & Heredity", "Genetics and Heredity"],
+             ["Genes are small pieces of DNA that carry information about our traits."],
+             ["Genes make us unique!"], ["DNA"], ["eye color"], ["hair type"], ["height"], ["other traits"]],
+            [["We inherit genes from our parents"], ["Each parent gives us one set of genes, so we get a mix of traits from both."],
+             ["Father (genes)"], ["Mother (genes)"], ["Child (a mix of genes)"],
+             ["That’s why siblings can look different, even though they have the same parents!"]],
+            [["Genes can be dominant or recessive"],
+             ["Some traits are dominant (show up easily), while others are recessive (only show up if two are present)."],
+             ["Let’s look at an example:"], ["Eye color"],
+             ["B = brown eyes (dominant)", "capital B equals brown eyes, dominant"],
+             ["b = blue eyes (recessive)", "lowercase b equals blue eyes, recessive"],
+             ["B", "capital B", "B（上方）"], ["b", "lowercase b", "b（上方）"],
+             ["B", "capital B", "B（左側）"], ["b", "lowercase b", "b（左側）"],
+             ["BB (brown)", "capital B capital B, brown"],
+             ["Bb (brown)", "capital B lowercase b, brown", "Bb (brown)（右上）"],
+             ["Bb (brown)", "capital B lowercase b, brown", "Bb (brown)（左下）"],
+             ["bb (blue)", "lowercase b lowercase b, blue"],
+             ["So, even if a child gets a recessive gene, the dominant gene can still show the trait."]],
+            [["Genetics helps us understand life"],
+             ["Heredity explains why living things have similar traits within families, and also why there is variety in the world."],
+             ["From tiny genes to big possibilities!"], ["Family similarities"], ["Individual differences"],
+             ["Healthy plants and animals"], ["Better health and medicine"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts,label], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:label || text,includeInGroup:true}))}));
+        return {imageId:"genetics-and-heredity-basics",assetFile:"images/english/genetics-and-heredity-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1448,height:1086},panels:panelData};
+    })(),
     // Gravity and Orbits: image-text entries and panel menus.
     "images/english/gravity-and-orbits-basics.png": (() => {
         const panels = [
