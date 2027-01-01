@@ -1,4 +1,26 @@
 const imageTTSData = {
+    // Cells and Microorganisms: four-panel reading data.
+    "images/english/cells-and-microorganisms-basics.png": (() => {
+        const panels = [
+            [["Cells are the basic building blocks of life."], ["cell membrane"], ["cytoplasm"],
+             ["nucleus"], ["mitochondria"], ["Cells can be very small, but they do amazing things!"]],
+            [["Microorganisms are tiny living things."], ["They include bacteria, viruses, fungi and protists."],
+             ["Bacteria"], ["e.g. E. coli", "for example E. coli"], ["Viruses"],
+             ["e.g. influenza virus", "for example influenza virus"], ["Fungi"],
+             ["e.g. yeast", "for example yeast"], ["Protists"], ["e.g. paramecium", "for example paramecium"],
+             ["They are small, but they are very important!"]],
+            [["Cells and microorganisms do many good things for our world."], ["Food production"],
+             ["Human health"], ["Environmental balance"], ["Scientific research"]],
+            [["Not all microorganisms are good."], ["Some can cause diseases."], ["So we need to keep a healthy balance."],
+             ["A healthy balance keeps us healthy!"], ["Learn"], ["Respect"], ["Protect"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,tts], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:tts || text,menuLabel:text,includeInGroup:true}))}));
+        return {imageId:"cells-and-microorganisms-basics",assetFile:"images/english/cells-and-microorganisms-basics.png",
+            contentType:"image-text",layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData};
+    })(),
     // Genetics and Heredity 2: four-panel reading data.
     "images/english/genetics-and-heredity-2.png": (() => {
         const panels = [
