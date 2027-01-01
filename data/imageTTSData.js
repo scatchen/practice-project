@@ -1,4 +1,31 @@
 const imageTTSData = {
+    // Rocks and Minerals Overview: image-text entries and independent footer.
+    "images/english/rocks-and-minerals-overview.png": (() => {
+        const panels = [
+            [["Rocks and minerals\nare natural materials\nfound in the Earth.", "Rocks and minerals are natural materials found in the Earth."],
+             ["Rocks\nare made of\none or more\nminerals.", "Rocks are made of one or more minerals."],
+             ["Minerals\nare natural\ncrystals with\nspecific properties.", "Minerals are natural crystals with specific properties."]],
+            [["The Three Types of Rocks", "The Three Types of Rocks"], ["Igneous Rock", "Igneous Rock"],
+             ["Forms when\nmagma or lava\ncools and solidifies.", "Forms when magma or lava cools and solidifies."], ["(e.g. granite, basalt)", "for example, granite, basalt"],
+             ["Sedimentary Rock", "Sedimentary Rock"], ["Forms from\ncompacted sediments\nand remains.", "Forms from compacted sediments and remains."],
+             ["(e.g. sandstone,\nlimestone)", "for example, sandstone, limestone"], ["Metamorphic Rock", "Metamorphic Rock"],
+             ["Forms from existing\nrocks under heat\nand pressure.", "Forms from existing rocks under heat and pressure."], ["(e.g. marble,\nschist)", "for example, marble, schist"]],
+            [["Properties of Minerals", "Properties of Minerals"], ["Hardness", "Hardness"], ["(resistance\nto scratching)", "resistance to scratching"],
+             ["Crystal Structure", "Crystal Structure"], ["(orderly arrangement\nof atoms)", "orderly arrangement of atoms"], ["Common Minerals", "Common Minerals"],
+             ["Quartz", "Quartz"], ["(silica)", "silica"], ["Gold", "Gold"], ["(precious metal)", "precious metal"], ["Mica", "Mica"], ["(shiny, layered)", "shiny, layered"],
+             ["Calcite", "Calcite"], ["(reacts with acid)", "reacts with acid"], ["Feldspar", "Feldspar"], ["(common in granite)", "common in granite"]],
+            [["The Rock Cycle", "The Rock Cycle"], ["Igneous Rock", "Igneous Rock"],
+             ["Rocks can\nchange from one\ntype to another\nover time.", "Rocks can change from one type to another over time."],
+             ["Sedimentary Rock", "Sedimentary Rock"], ["Metamorphic Rock", "Metamorphic Rock"]]
+        ];
+        let id = 1;
+        const makeItem = ([sourceText, ttsText], i) => ({itemId:"u"+id++,readingOrder:i+1,sourceText,ttsText,includeInGroup:true});
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(makeItem)}));
+        const footer = {panelId:0,readingOrder:0,items:[["Rocks and minerals may look different,\nbut they are all part of our amazing Earth!", "Rocks and minerals may look different, but they are all part of our amazing Earth!"]].map(makeItem)};
+        return {imageId:"rocks-and-minerals-overview",assetFile:"images/english/rocks-and-minerals-overview.png",contentType:"image-text",
+            layout:"four-entries-and-footer",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1312,height:1199},panels:panelData,footer};
+    })(),
     // Rocks and Minerals: image-text entries and independent footer.
     "images/english/rocks-and-minerals-basics.png": (() => {
         const panels = [
