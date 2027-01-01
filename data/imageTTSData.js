@@ -1,4 +1,21 @@
 const imageTTSData = {
+    // Water Pollution and Conservation: trusted image-text entries.
+    "images/english/water-pollution-and-water-conservation-basics.png": (() => {
+        const panels = [
+            [["1. Water Pollution","1. Water Pollution",true],["Trash, chemicals, and wastewater\ncan enter rivers, lakes, and oceans.","Trash, chemicals, and wastewater can enter rivers, lakes, and oceans.",true]],
+            [["2. Polluted Water","2. Polluted Water",true],["Polluted water can harm fish,\nother water animals, and their habitats.","Polluted water can harm fish, other water animals, and their habitats.",true]],
+            [["3. Clean Water Matters","3. Clean Water Matters",true],["People need clean water to drink,\ncook, and stay healthy.","People need clean water to drink, cook, and stay healthy.",true],
+                ["Clean water\nkeeps people\nhealthy.","Clean water keeps people healthy.",true],["Clean water\nsupports\nlife.","Clean water supports life.",true],
+                ["Clean water\nhelps plants\nand animals.","Clean water helps plants and animals.",true]],
+            [["4. Protect Our Water","4. Protect Our Water",true],["We can reduce pollution, save water,\nand keep rivers, lakes, and oceans clean.","We can reduce pollution, save water, and keep rivers, lakes, and oceans clean.",true],
+                ["Reduce\ntrash.","Reduce trash.",true],["Save\nwater.","Save water.",true],["Keep rivers\nand oceans\nclean.","Keep rivers and oceans clean.",true],["Protect\nour planet.","Protect our planet.",true]]
+        ];
+        let id = 1;
+        return {imageId:"water-pollution-and-water-conservation-basics",assetFile:"images/english/water-pollution-and-water-conservation-basics.png",contentType:"image-text",
+            layout:"four-entries",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panels.map((items,i)=>({panelId:i+1,readingOrder:i+1,
+                items:items.map(([sourceText,ttsText,includeInGroup],j)=>({itemId:"u"+id++,readingOrder:j+1,sourceText,ttsText,includeInGroup}))}))};
+    })(),
     // Pollution and Waste: trusted image-text entries.
     "images/english/pollution-and-waste-basics.png": (() => {
         const panels = [

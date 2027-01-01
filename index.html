@@ -5924,6 +5924,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/water-pollution-and-water-conservation-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWaterPollutionConservationStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Water Pollution & Water Conservation 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/pollution-and-waste-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPollutionWasteStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7409,6 +7440,12 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const waterPollutionConservationSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWaterPollutionConservationStopContext(imageTextTrigger);
+            if (waterPollutionConservationSessionCheck && waterPollutionConservationSessionCheck.trigger === imageTextTrigger &&
+                waterPollutionConservationSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
+                return;
+            }
             const pollutionWasteSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPollutionWasteStopContext(imageTextTrigger);
             if (pollutionWasteSessionCheck && pollutionWasteSessionCheck.trigger === imageTextTrigger &&
                 pollutionWasteSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -7954,6 +7991,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearExperimentsObservationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearDiscoveriesInnovationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearFamousScientistsSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearWaterPollutionConservationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPollutionWasteSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRecyclingImageSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBiotechnologySessionForTrigger(sequenceTrigger);
@@ -13129,6 +13167,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isExperimentsObservationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDiscoveriesInnovationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isFamousScientistsItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWaterPollutionConservationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPollutionWasteItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return true;
@@ -37641,6 +37680,297 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 4;
     }
+    // WaterPollutionConservation: renderer-owned mixed-entry source.
+    const waterPollutionConservationFile = "images/english/water-pollution-and-water-conservation-basics.png";
+    const waterPollutionConservationId = "water-pollution-and-water-conservation-basics";
+    const waterPollutionConservationEnabled = true;
+    let waterPollutionConservationContext = null, waterPollutionConservationEpoch = 0;
+    const waterPollutionConservationOrigins = new WeakMap();
+    const waterPollutionConservationEntries = new WeakMap(), waterPollutionConservationHandoffs = new WeakMap();
+    let waterPollutionConservationMenuIdentity = null, waterPollutionConservationSession = null, waterPollutionConservationStopPress = null;
+    function validateWaterPollutionConservationDraft(record) {
+        const expected = [
+            [["1. Water Pollution","1. Water Pollution",true],["Trash, chemicals, and wastewater\ncan enter rivers, lakes, and oceans.","Trash, chemicals, and wastewater can enter rivers, lakes, and oceans.",true]],
+            [["2. Polluted Water","2. Polluted Water",true],["Polluted water can harm fish,\nother water animals, and their habitats.","Polluted water can harm fish, other water animals, and their habitats.",true]],
+            [["3. Clean Water Matters","3. Clean Water Matters",true],["People need clean water to drink,\ncook, and stay healthy.","People need clean water to drink, cook, and stay healthy.",true],
+                ["Clean water\nkeeps people\nhealthy.","Clean water keeps people healthy.",true],["Clean water\nsupports\nlife.","Clean water supports life.",true],
+                ["Clean water\nhelps plants\nand animals.","Clean water helps plants and animals.",true]],
+            [["4. Protect Our Water","4. Protect Our Water",true],["We can reduce pollution, save water,\nand keep rivers, lakes, and oceans clean.","We can reduce pollution, save water, and keep rivers, lakes, and oceans clean.",true],
+                ["Reduce\ntrash.","Reduce trash.",true],["Save\nwater.","Save water.",true],["Keep rivers\nand oceans\nclean.","Keep rivers and oceans clean.",true],["Protect\nour planet.","Protect our planet.",true]]
+        ];
+        const keys = (v, names) => v && typeof v === "object" && !Array.isArray(v) &&
+            Object.keys(v).length === names.length && names.every(k => Object.prototype.hasOwnProperty.call(v, k));
+        if (typeof imageTTSData === "undefined" || !imageTTSData || typeof imageTTSData !== "object" ||
+            record !== imageTTSData[waterPollutionConservationFile] ||
+            !keys(record, ["imageId", "assetFile", "contentType", "layout", "transcriptStatus", "coordinateStatus", "overlayRuntimeStatus", "sourceImageDimensions", "panels"]) ||
+            record.imageId !== waterPollutionConservationId || record.assetFile !== waterPollutionConservationFile ||
+            record.contentType !== "image-text" || record.layout !== "four-entries" ||
+            record.transcriptStatus !== "verified" || record.coordinateStatus !== "estimated" ||
+            record.overlayRuntimeStatus !== "not-tested" ||
+            !keys(record.sourceImageDimensions, ["width", "height"]) || record.sourceImageDimensions.width !== 1254 ||
+            record.sourceImageDimensions.height !== 1254 || !Array.isArray(record.panels) || record.panels.length !== 4) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === waterPollutionConservationFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === waterPollutionConservationId || imageTTSData[k].assetFile === waterPollutionConservationFile));
+        if (identities.length !== 1 || identities[0] !== waterPollutionConservationFile) return false;
+        let id = 1;
+        return expected.every((texts, p) => {
+            const panel = record.panels[p];
+            return keys(panel, ["panelId", "readingOrder", "items"]) && panel.panelId === p + 1 &&
+                panel.readingOrder === p + 1 && Array.isArray(panel.items) && panel.items.length === texts.length &&
+                texts.every((text, i) => {
+                    const item = panel.items[i];
+                    return keys(item, ["itemId", "readingOrder", "sourceText", "ttsText", "includeInGroup"]) &&
+                        item.itemId === "u" + id++ && item.readingOrder === i + 1 &&
+                        item.sourceText === text[0] && item.ttsText === text[1] && item.includeInGroup === text[2];
+                });
+        });
+    }
+    function expireWaterPollutionConservation() {
+        const context = waterPollutionConservationContext;
+        if (!context) return;
+        if (waterPollutionConservationSession && waterPollutionConservationSession.context === context)
+            clearWaterPollutionConservationSession(waterPollutionConservationSession.token, true);
+        waterPollutionConservationContext = null;
+        waterPollutionConservationOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            waterPollutionConservationEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerWaterPollutionConservationSource(root, container, image, diagram) {
+        if (typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === waterPollutionConservationId || item.file === waterPollutionConservationFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[waterPollutionConservationFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== waterPollutionConservationId ||
+            diagram.file !== waterPollutionConservationFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== waterPollutionConservationFile ||
+            !validateWaterPollutionConservationDraft(record)) return false;
+        expireWaterPollutionConservation();
+        const epoch = waterPollutionConservationEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => waterPollutionConservationContext === context && epoch === waterPollutionConservationEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === waterPollutionConservationFile && waterPollutionConservationOrigins.get(image) === context &&
+            validateWaterPollutionConservationDraft(record);
+        const inspect = records => {
+            if (waterPollutionConservationContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireWaterPollutionConservation();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1254 || image.naturalHeight !== 1254) { expireWaterPollutionConservation(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createWaterPollutionConservationEntries(context)) expireWaterPollutionConservation();
+        };
+        context.error = () => { if (waterPollutionConservationContext === context) expireWaterPollutionConservation(); };
+        context.observer = new MutationObserver(inspect);
+        waterPollutionConservationContext = context;
+        waterPollutionConservationOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return waterPollutionConservationContext === context;
+    }
+    function resolveWaterPollutionConservationP1(trigger) {
+        const context = waterPollutionConservationContext, entry = trigger && waterPollutionConservationEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireWaterPollutionConservation(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === waterPollutionConservationId || item.file === waterPollutionConservationFile)) : [];
+        if (context !== waterPollutionConservationContext || !context.ready || context.epoch !== waterPollutionConservationEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== waterPollutionConservationId ||
+            context.diagram.file !== waterPollutionConservationFile || waterPollutionConservationOrigins.get(context.image) !== context ||
+            !validateWaterPollutionConservationDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== waterPollutionConservationFile || !context.image.complete ||
+            context.image.naturalWidth !== 1254 || context.image.naturalHeight !== 1254 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !context.record.panels.includes(entry.panel) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isWaterPollutionConservationP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueWaterPollutionConservationP1Handoff(trigger, items, mode) {
+        if (!waterPollutionConservationEnabled) return null;
+        const entry = resolveWaterPollutionConservationP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isWaterPollutionConservationP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        waterPollutionConservationHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeWaterPollutionConservationP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = waterPollutionConservationHandoffs.get(token);
+        waterPollutionConservationHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveWaterPollutionConservationP1(trigger) !== handoff.entry ||
+            !isWaterPollutionConservationP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isWaterPollutionConservationItem(record, item) {
+        return validateWaterPollutionConservationDraft(record) && record.panels.some(panel => panel.items.includes(item));
+    }
+    function beginWaterPollutionConservationSession(trigger, items, mode) {
+        const entry = resolveWaterPollutionConservationP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isWaterPollutionConservationP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        waterPollutionConservationSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getWaterPollutionConservationSession(token) {
+        const session = waterPollutionConservationSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveWaterPollutionConservationP1(session.trigger);
+        if (waterPollutionConservationSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isWaterPollutionConservationP1Selection(entry, session.items, session.mode)) {
+            if (waterPollutionConservationSession === session) clearWaterPollutionConservationSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearWaterPollutionConservationSession(token, cancelActive = false) {
+        const session = waterPollutionConservationSession;
+        if (!session || session.token !== token) return false;
+        waterPollutionConservationSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearWaterPollutionConservationSessionForTrigger(trigger) {
+        return Boolean(waterPollutionConservationSession && waterPollutionConservationSession.trigger === trigger && clearWaterPollutionConservationSession(waterPollutionConservationSession.token));
+    }
+    function getWaterPollutionConservationStopContext(trigger) {
+        return waterPollutionConservationSession && waterPollutionConservationSession.trigger === trigger ? getWaterPollutionConservationSession(waterPollutionConservationSession.token) : null;
+    }
+    function captureWaterPollutionConservationStopPress(button) {
+        const session = waterPollutionConservationSession;
+        waterPollutionConservationStopPress = session && getWaterPollutionConservationSession(session.token) ? {button, session} : null;
+    }
+    function handleWaterPollutionConservationStopClick(button) {
+        const press = waterPollutionConservationStopPress; waterPollutionConservationStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(waterPollutionConservationSession), stopped: false};
+        if (waterPollutionConservationSession !== press.session || !getWaterPollutionConservationSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearWaterPollutionConservationSession(press.session.token, true)};
+    }
+    function requestWaterPollutionConservationP1Playback(trigger, items, mode) {
+        const token = issueWaterPollutionConservationP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showWaterPollutionConservationP1Menu(trigger, event) {
+        if (!waterPollutionConservationEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveWaterPollutionConservationP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1254)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1254)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1254) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1254) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", "Water Pollution & Water Conservation 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); waterPollutionConservationMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (waterPollutionConservationMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveWaterPollutionConservationP1(trigger) !== entry ||
+                !isWaterPollutionConservationP1Selection(entry, items, mode)) return;
+            requestWaterPollutionConservationP1Playback(trigger, items, mode);
+        };
+        menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.sourceText;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createWaterPollutionConservationEntries(context) {
+        if (!context || context !== waterPollutionConservationContext || !context.ready || context.entries.size ||
+            !validateWaterPollutionConservationDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "water-pollution-conservation-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1254 / 1254", pointerEvents: "none"});
+        controls.className = "water-pollution-conservation-controls";
+        controls.hidden = true;
+        const regions = [[84,130,575,265],[675,130,1230,273],[51,694,602,829],[470,858,610,1157],[675,694,1230,830],[1130,855,1238,1190]];
+        const panelIndexes = [0,1,2,2,3,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const itemIndexes = p === 3 || p === 5 ? panel.items.map((_, i) => i).filter(i => i >= 2) : panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area water-pollution-conservation-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", "Water Pollution & Water Conservation 第 " + panel.panelId + " 格" + "朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1254*100)+"%", top: (bounds[1]/1254*100)+"%",
+                width: ((bounds[2]-bounds[0])/1254*100)+"%", height: ((bounds[3]-bounds[1])/1254*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showWaterPollutionConservationP1Menu(button, event));
+            context.entries.add(button);
+            waterPollutionConservationEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 6;
+    }
     // PollutionWaste: renderer-owned mixed-entry source.
     const pollutionWasteFile = "images/english/pollution-and-waste-basics.png";
     const pollutionWasteId = "pollution-and-waste-basics";
@@ -43118,6 +43448,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         discoveriesInnovationEpoch++;
         expireFamousScientists();
         famousScientistsEpoch++;
+        expireWaterPollutionConservation();
+        waterPollutionConservationEpoch++;
         expirePollutionWaste();
         pollutionWasteEpoch++;
         expireRecyclingImage();
@@ -44085,6 +44417,13 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (famousScientistsSpec.length === 1) registerFamousScientistsSource(responseRoot, diagramContainer,
             famousScientistsSpec[0].image, famousScientistsMatches[0]);
 
+        const waterPollutionConservationMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+            (entry.id === waterPollutionConservationId || entry.file === waterPollutionConservationFile)) : [];
+        const waterPollutionConservationSpec = waterPollutionConservationMatches.length === 1 && diagrams.filter(entry => entry === waterPollutionConservationMatches[0]).length === 1
+            ? renderedSpecs.filter(entry => entry.spec.diagram === waterPollutionConservationMatches[0] && entry.spec.imageData.file === waterPollutionConservationFile) : [];
+        if (waterPollutionConservationSpec.length === 1) registerWaterPollutionConservationSource(responseRoot, diagramContainer,
+            waterPollutionConservationSpec[0].image, waterPollutionConservationMatches[0]);
+
         const pollutionWasteMatches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
             (entry.id === pollutionWasteId || entry.file === pollutionWasteFile)) : [];
         const pollutionWasteSpec = pollutionWasteMatches.length === 1 && diagrams.filter(entry => entry === pollutionWasteMatches[0]).length === 1
@@ -44407,6 +44746,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeFamousScientistsP1Handoff, isFamousScientistsItem, beginFamousScientistsSession,
         getFamousScientistsSession, getFamousScientistsStopContext, clearFamousScientistsSessionForTrigger,
         captureFamousScientistsStopPress, handleFamousScientistsStopClick,
+        consumeWaterPollutionConservationP1Handoff, isWaterPollutionConservationItem, beginWaterPollutionConservationSession,
+        getWaterPollutionConservationSession, getWaterPollutionConservationStopContext, clearWaterPollutionConservationSessionForTrigger,
+        captureWaterPollutionConservationStopPress, handleWaterPollutionConservationStopClick,
         consumePollutionWasteP1Handoff, isPollutionWasteItem, beginPollutionWasteSession,
         getPollutionWasteSession, getPollutionWasteStopContext, clearPollutionWasteSessionForTrigger,
         capturePollutionWasteStopPress, handlePollutionWasteStopClick,
@@ -48892,6 +49234,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isExperimentsObservationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDiscoveriesInnovationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isFamousScientistsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWaterPollutionConservationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPollutionWasteItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -49118,7 +49461,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -49135,83 +49478,87 @@ function speakEnglishImageTTSImageTextSequence(
     const discoveriesInnovationAuthorization = discoveriesInnovationHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeDiscoveriesInnovationP1Handoff(discoveriesInnovationHandoff, trigger, items) : null;
     if (discoveriesInnovationHandoff !== null && (!discoveriesInnovationAuthorization || assetFile !== "images/english/scientific-discoveries-and-innovation-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null)) return false;
     const famousScientistsAuthorization = famousScientistsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFamousScientistsP1Handoff(famousScientistsHandoff, trigger, items) : null;
     if (famousScientistsHandoff !== null && (!famousScientistsAuthorization || assetFile !== "images/english/famous-scientists-basics.png" ||
-        recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null)) return false;
+        recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null)) return false;
+    const waterPollutionConservationAuthorization = waterPollutionConservationHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeWaterPollutionConservationP1Handoff(waterPollutionConservationHandoff, trigger, items) : null;
+    if (waterPollutionConservationHandoff !== null && (!waterPollutionConservationAuthorization || assetFile !== "images/english/water-pollution-and-water-conservation-basics.png" ||
+        recyclingImageHandoff !== null || pollutionWasteHandoff !== null || famousScientistsHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null)) return false;
     const pollutionWasteAuthorization = pollutionWasteHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePollutionWasteP1Handoff(pollutionWasteHandoff, trigger, items) : null;
     if (pollutionWasteHandoff !== null && (!pollutionWasteAuthorization || assetFile !== "images/english/pollution-and-waste-basics.png" ||
-        recyclingImageHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null)) return false;
+        recyclingImageHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null)) return false;
     const recyclingImageAuthorization = recyclingImageHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeRecyclingImageP1Handoff(recyclingImageHandoff, trigger, items) : null;
     if (recyclingImageHandoff !== null && (!recyclingImageAuthorization || assetFile !== "images/english/recycling-basics.png" ||
-        pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null)) return false;
+        pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null)) return false;
     const scientificDiscoveriesAuthorization = scientificDiscoveriesHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeScientificDiscoveriesP1Handoff(scientificDiscoveriesHandoff, trigger, items) : null;
     if (scientificDiscoveriesHandoff !== null && (!scientificDiscoveriesAuthorization || assetFile !== "images/english/scientific-discoveries-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null)) return false;
     const variablesAuthorization = variablesHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVariablesP1Handoff(variablesHandoff, trigger, items) : null;
     if (variablesHandoff !== null && (!variablesAuthorization || assetFile !== "images/english/variables-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null)) return false;
     const experimentsObservationAuthorization = experimentsObservationHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeExperimentsObservationP1Handoff(experimentsObservationHandoff, trigger, items) : null;
     if (experimentsObservationHandoff !== null && (!experimentsObservationAuthorization || assetFile !== "images/english/experiments-and-observation-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null)) return false;
     const roboticsAuthorization = roboticsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeRoboticsP1Handoff(roboticsHandoff, trigger, items) : null;
     if (roboticsHandoff !== null && (!roboticsAuthorization || assetFile !== "images/english/robotics-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null)) return false;
     const artificialIntelligenceAuthorization = artificialIntelligenceHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeArtificialIntelligenceP1Handoff(artificialIntelligenceHandoff, trigger, items) : null;
     if (artificialIntelligenceHandoff !== null && (!artificialIntelligenceAuthorization || assetFile !== "images/english/artificial-intelligence-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null)) return false;
     const biotechnologyAuthorization = biotechnologyHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeBiotechnologyP1Handoff(biotechnologyHandoff, trigger, items) : null;
     if (biotechnologyHandoff !== null && (!biotechnologyAuthorization || assetFile !== "images/english/biotechnology-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null)) return false;
     const agricultureFoodAuthorization = agricultureFoodHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeAgricultureFoodP1Handoff(agricultureFoodHandoff, trigger, items) : null;
     if (agricultureFoodHandoff !== null && (!agricultureFoodAuthorization || assetFile !== "images/english/agriculture-and-food-science-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null)) return false;
     const heatTransferAuthorization = heatTransferHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeHeatTransferP1Handoff(heatTransferHandoff, trigger, items) : null;
     if (heatTransferHandoff !== null && (!heatTransferAuthorization || assetFile !== "images/english/heat-transfer-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null)) return false;
     const temperatureHeatAuthorization = temperatureHeatHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeTemperatureHeatP1Handoff(temperatureHeatHandoff, trigger, items) : null;
     if (temperatureHeatHandoff !== null && (!temperatureHeatAuthorization || assetFile !== "images/english/temperature-and-heat-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null)) return false;
     const pressureBuoyancyAuthorization = pressureBuoyancyHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePressureBuoyancyP1Handoff(pressureBuoyancyHandoff, trigger, items) : null;
     if (pressureBuoyancyHandoff !== null && (!pressureBuoyancyAuthorization || assetFile !== "images/english/pressure-and-buoyancy-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null)) return false;
     const chemicalReactionsAuthorization = chemicalReactionsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeChemicalReactionsP1Handoff(chemicalReactionsHandoff, trigger, items) : null;
     if (chemicalReactionsHandoff !== null && (!chemicalReactionsAuthorization || assetFile !== "images/english/chemical-reactions-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null)) return false;
     const voltageCurrentResistanceAuthorization = voltageCurrentResistanceHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVoltageCurrentResistanceP1Handoff(voltageCurrentResistanceHandoff, trigger, items) : null;
     if (voltageCurrentResistanceHandoff !== null && (!voltageCurrentResistanceAuthorization || assetFile !== "images/english/voltage-current-and-resistance-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null)) return false;
     const electricityMagnetismAuthorization = electricityMagnetismHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeElectricityMagnetismP1Handoff(electricityMagnetismHandoff, trigger, items) : null;
     if (electricityMagnetismHandoff !== null && (!electricityMagnetismAuthorization || assetFile !== "images/english/electricity-and-magnetism-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null)) return false;
     const reflectionRefractionAuthorization = reflectionRefractionHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeReflectionRefractionP1Handoff(reflectionRefractionHandoff, trigger, items) : null;
     if (reflectionRefractionHandoff !== null && (!reflectionRefractionAuthorization || assetFile !== "images/english/reflection-and-refraction-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null)) return false;
     const lightSoundWavesAuthorization = lightSoundWavesHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeLightSoundWavesP1Handoff(lightSoundWavesHandoff, trigger, items) : null;
     if (lightSoundWavesHandoff !== null && (!lightSoundWavesAuthorization || assetFile !== "images/english/light-sound-and-waves-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null)) return false;
     const newtonAuthorization = newtonHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeNewtonHandoff(newtonHandoff, trigger, items) : null;
     if (newtonHandoff !== null && (!newtonAuthorization || assetFile !== "images/english/newtons-laws-of-motion-basics.png" ||
-        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null)) return false;
+        famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null)) return false;
     const volcanicAuthorization = volcanicV3Handoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVolcanicV3PlaybackHandoff(volcanicV3Handoff, trigger, items) : null;
     if (volcanicV3Handoff !== null && (!volcanicAuthorization || fossilsHandoff !== null || selectedSpeechUnitText !== null ||
@@ -49220,7 +49567,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -49360,6 +49707,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isScientificDiscoveriesHandoff = Boolean(scientificDiscoveriesAuthorization);
     const isDiscoveriesInnovationHandoff = Boolean(discoveriesInnovationAuthorization);
     const isFamousScientistsHandoff = Boolean(famousScientistsAuthorization);
+    const isWaterPollutionConservationHandoff = Boolean(waterPollutionConservationAuthorization);
     const isPollutionWasteHandoff = Boolean(pollutionWasteAuthorization);
     const isRecyclingImageHandoff = Boolean(recyclingImageAuthorization);
     const isBiotechnologyHandoff = Boolean(biotechnologyAuthorization);
@@ -50079,7 +50427,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -50217,7 +50565,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -50228,6 +50576,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isScientificDiscoveriesHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isScientificDiscoveriesItem(record, item)) &&
                 !(isDiscoveriesInnovationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDiscoveriesInnovationItem(record, item)) &&
                 !(isFamousScientistsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isFamousScientistsItem(record, item)) &&
+                !(isWaterPollutionConservationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWaterPollutionConservationItem(record, item)) &&
                 !(isPollutionWasteHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPollutionWasteItem(record, item)) &&
                 !(isRecyclingImageHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRecyclingImageItem(record, item)) &&
                 !(isBiotechnologyHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBiotechnologyItem(record, item)) &&
@@ -50496,6 +50845,14 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const waterPollutionConservationToken = isWaterPollutionConservationHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginWaterPollutionConservationSession(trigger, itemList, waterPollutionConservationAuthorization.mode) : null;
+    if (isWaterPollutionConservationHandoff && !waterPollutionConservationToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Water Pollution & Water Conservation 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls();
+        return false;
+    }
     const pollutionWasteToken = isPollutionWasteHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginPollutionWasteSession(trigger, itemList, pollutionWasteAuthorization.mode) : null;
     if (isPollutionWasteHandoff && !pollutionWasteToken) {
@@ -50660,7 +51017,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isDiscoveriesInnovationHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDiscoveriesInnovationSession(discoveriesInnovationToken))) &&
         (!isFamousScientistsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getFamousScientistsSession(famousScientistsToken))) &&
         (!isRecyclingImageHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRecyclingImageSession(recyclingImageToken))) &&
-        (!isPollutionWasteHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPollutionWasteSession(pollutionWasteToken)));
+        (!isPollutionWasteHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPollutionWasteSession(pollutionWasteToken))) &&
+        (!isWaterPollutionConservationHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWaterPollutionConservationSession(waterPollutionConservationToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -50750,6 +51108,13 @@ function speakEnglishImageTTSImageTextSequence(
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true);
             setEnglishTTSStatus("Famous Scientists：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls();
+            return false;
+        }
+        if (isWaterPollutionConservationHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Water Pollution & Water Conservation：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
         }
@@ -51231,7 +51596,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -54866,6 +55231,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureExperimentsObservationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDiscoveriesInnovationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFamousScientistsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWaterPollutionConservationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePollutionWasteStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRecyclingImageStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
@@ -54913,6 +55279,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureExperimentsObservationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDiscoveriesInnovationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureFamousScientistsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWaterPollutionConservationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePollutionWasteStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRecyclingImageStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVariablesStopPress(floatingStopButton);
@@ -55059,6 +55426,11 @@ function initializeEnglishTTS() {
             const famousScientists = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleFamousScientistsStopClick(floatingStopButton);
             if (famousScientists.handled) {
                 if (famousScientists.stopped) setEnglishTTSStatus("已停止朗讀。");
+                return;
+            }
+            const waterPollutionConservation = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleWaterPollutionConservationStopClick(floatingStopButton);
+            if (waterPollutionConservation.handled) {
+                if (waterPollutionConservation.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
             }
             const pollutionWaste = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handlePollutionWasteStopClick(floatingStopButton);
