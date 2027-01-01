@@ -1,4 +1,20 @@
 const imageTTSData = {
+    // Recycling: trusted image-text entries and independent header bubble.
+    "images/english/recycling-basics.png": (() => {
+        const panels = [
+            [["Sort","Sort"],["Sort the waste into\ndifferent bins.","Sort the waste into different bins."],["Plastic","Plastic"],["Paper","Paper"],["Metal","Metal"],["Glass","Glass"]],
+            [["Reuse","Reuse"],["Use things again\nwhen possible.","Use things again when possible."],["Use\nagain!","Use again!"],["My\nReusable\nBag","My Reusable Bag"],["Book","Book"]],
+            [["Recycle","Recycle"],["Recycle waste to\nmake new materials.","Recycle waste to make new materials."],["Old Paper","Old Paper"],["New Paper","New Paper"]],
+            [["New Products","New Products"],["Recycled materials can\nbe made into new products.","Recycled materials can be made into new products."],["Backpack","Backpack"],["Bicycle","Bicycle"],["New Glass","New Glass"],["New Clothes","New Clothes"]]
+        ];
+        let id = 1;
+        const makeItem = ([sourceText, ttsText], i) => ({itemId: "u" + id++, readingOrder: i + 1, sourceText, ttsText, includeInGroup: true});
+        const panelData = panels.map((items, i) => ({panelId: i + 1, readingOrder: i + 1, items: items.map(makeItem)}));
+        const header = {panelId: 0, readingOrder: 0, items: [makeItem(["A cleaner\nplanet\nfor a brighter\ntomorrow!", "A cleaner planet for a brighter tomorrow!"], 0)]};
+        return {imageId: "recycling-basics", assetFile: "images/english/recycling-basics.png", contentType: "image-text",
+            layout: "four-entries-and-header-bubble", transcriptStatus: "verified", coordinateStatus: "estimated",
+            overlayRuntimeStatus: "not-tested", sourceImageDimensions: {width: 1254, height: 1254}, panels: panelData, header};
+    })(),
     // Famous Scientists: trusted image-text entries.
     "images/english/famous-scientists-basics.png": (() => {
         const panels = [
