@@ -6203,6 +6203,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/volcanic-landforms-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicLandformsStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Volcanic Landforms 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/digestive-system-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7860,6 +7891,10 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const volcanicLandformsSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicLandformsStopContext(imageTextTrigger);
+            if (volcanicLandformsSessionCheck && volcanicLandformsSessionCheck.trigger === imageTextTrigger &&
+                volcanicLandformsSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
             const respiratorySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratoryStopContext(imageTextTrigger);
             if (respiratorySessionCheck && respiratorySessionCheck.trigger === imageTextTrigger &&
                 respiratorySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8439,6 +8474,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicLandformsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearRespiratorySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearDigestiveSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearBodySystemsSessionForTrigger(sequenceTrigger);
@@ -13627,6 +13663,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return true;
@@ -40815,6 +40852,270 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 13;
     }
+    // Volcanic Landforms: renderer-owned panel and independent header source.
+    const volcanicLandformsFile = "images/english/volcanic-landforms-basics.png";
+    const volcanicLandformsId = "volcanic-landforms-basics";
+    const volcanicLandformsEnabled = true;
+    let volcanicLandformsContext = null, volcanicLandformsEpoch = 0;
+    const volcanicLandformsOrigins = new WeakMap();
+    const volcanicLandformsEntries = new WeakMap(), volcanicLandformsHandoffs = new WeakMap();
+    let volcanicLandformsMenuIdentity = null, volcanicLandformsSession = null, volcanicLandformsStopPress = null;
+    function validateVolcanicLandformsDraft(record) {
+        const expected = {"imageId":"volcanic-landforms-basics","assetFile":"images/english/volcanic-landforms-basics.png","contentType":"image-text","layout":"four-entries-and-header","transcriptStatus":"verified","coordinateStatus":"estimated","overlayRuntimeStatus":"not-tested","sourceImageDimensions":{"width":1536,"height":1024},"panels":[{"panelId":1,"readingOrder":1,"items":[{"itemId":"u1","readingOrder":1,"sourceText":"Volcanic Cone","ttsText":"Volcanic Cone","menuLabel":"Volcanic Cone","includeInGroup":true},{"itemId":"u2","readingOrder":2,"sourceText":"Lava and ash build a volcanic cone.","ttsText":"Lava and ash build a volcanic cone.","menuLabel":"Lava and ash build a volcanic cone.","includeInGroup":true}]},{"panelId":2,"readingOrder":2,"items":[{"itemId":"u3","readingOrder":1,"sourceText":"Lava Plateau","ttsText":"Lava Plateau","menuLabel":"Lava Plateau","includeInGroup":true},{"itemId":"u4","readingOrder":2,"sourceText":"Lava spreads over a large area.","ttsText":"Lava spreads over a large area.","menuLabel":"Lava spreads over a large area.","includeInGroup":true}]},{"panelId":3,"readingOrder":3,"items":[{"itemId":"u5","readingOrder":1,"sourceText":"Volcanic Island","ttsText":"Volcanic Island","menuLabel":"Volcanic Island","includeInGroup":true},{"itemId":"u6","readingOrder":2,"sourceText":"A volcano can build an island.","ttsText":"A volcano can build an island.","menuLabel":"A volcano can build an island.","includeInGroup":true}]},{"panelId":4,"readingOrder":4,"items":[{"itemId":"u7","readingOrder":1,"sourceText":"Volcanic Landscape","ttsText":"Volcanic Landscape","menuLabel":"Volcanic Landscape","includeInGroup":true},{"itemId":"u8","readingOrder":2,"sourceText":"Volcanic activity creates different landforms.","ttsText":"Volcanic activity creates different landforms.","menuLabel":"Volcanic activity creates different landforms.","includeInGroup":true}]}],"header":{"panelId":0,"readingOrder":0,"items":[{"itemId":"u9","readingOrder":1,"sourceText":"Volcanic Landforms","ttsText":"Volcanic Landforms","menuLabel":"Volcanic Landforms（全圖標題）","includeInGroup":false}]}};
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[volcanicLandformsFile]) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === volcanicLandformsFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === volcanicLandformsId || imageTTSData[k].assetFile === volcanicLandformsFile));
+        return identities.length === 1 && identities[0] === volcanicLandformsFile && JSON.stringify(record) === JSON.stringify(expected);
+    }
+    function expireVolcanicLandformsSource() {
+        const context = volcanicLandformsContext;
+        if (!context) return;
+        if (volcanicLandformsSession && volcanicLandformsSession.context === context)
+            clearVolcanicLandformsSession(volcanicLandformsSession.token, true);
+        volcanicLandformsContext = null;
+        volcanicLandformsOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            volcanicLandformsEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerVolcanicLandformsSource(root, container, image, diagram) {
+        if (!volcanicLandformsEnabled || typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === volcanicLandformsId || item.file === volcanicLandformsFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[volcanicLandformsFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== volcanicLandformsId ||
+            diagram.file !== volcanicLandformsFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== volcanicLandformsFile ||
+            !validateVolcanicLandformsDraft(record)) return false;
+        expireVolcanicLandformsSource();
+        const epoch = volcanicLandformsEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => volcanicLandformsContext === context && epoch === volcanicLandformsEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === volcanicLandformsFile && volcanicLandformsOrigins.get(image) === context &&
+            validateVolcanicLandformsDraft(record);
+        const inspect = records => {
+            if (volcanicLandformsContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireVolcanicLandformsSource();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1536 || image.naturalHeight !== 1024) { expireVolcanicLandformsSource(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createVolcanicLandformsEntries(context)) expireVolcanicLandformsSource();
+        };
+        context.error = () => { if (volcanicLandformsContext === context) expireVolcanicLandformsSource(); };
+        context.observer = new MutationObserver(inspect);
+        volcanicLandformsContext = context;
+        volcanicLandformsOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return volcanicLandformsContext === context;
+    }
+    function resolveVolcanicLandformsP1(trigger) {
+        const context = volcanicLandformsContext, entry = trigger && volcanicLandformsEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireVolcanicLandformsSource(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === volcanicLandformsId || item.file === volcanicLandformsFile)) : [];
+        if (context !== volcanicLandformsContext || !context.ready || context.epoch !== volcanicLandformsEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== volcanicLandformsId ||
+            context.diagram.file !== volcanicLandformsFile || volcanicLandformsOrigins.get(context.image) !== context ||
+            !validateVolcanicLandformsDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== volcanicLandformsFile || !context.image.complete ||
+            context.image.naturalWidth !== 1536 || context.image.naturalHeight !== 1024 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !(context.record.panels.includes(entry.panel) || entry.panel === context.record.header) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isVolcanicLandformsP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        if (entry.panel === entry.context.record.header) return mode === "single" && items.length === 1 && entry.allowed.includes(items[0]);
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueVolcanicLandformsP1Handoff(trigger, items, mode) {
+        if (!volcanicLandformsEnabled) return null;
+        const entry = resolveVolcanicLandformsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isVolcanicLandformsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        volcanicLandformsHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeVolcanicLandformsP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = volcanicLandformsHandoffs.get(token);
+        volcanicLandformsHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveVolcanicLandformsP1(trigger) !== handoff.entry ||
+            !isVolcanicLandformsP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isVolcanicLandformsItem(record, item) {
+        return validateVolcanicLandformsDraft(record) && (record.panels.some(panel => panel.items.includes(item)) || record.header.items.includes(item));
+    }
+    function beginVolcanicLandformsSession(trigger, items, mode) {
+        const entry = resolveVolcanicLandformsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isVolcanicLandformsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        volcanicLandformsSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getVolcanicLandformsSession(token) {
+        const session = volcanicLandformsSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveVolcanicLandformsP1(session.trigger);
+        if (volcanicLandformsSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isVolcanicLandformsP1Selection(entry, session.items, session.mode)) {
+            if (volcanicLandformsSession === session) clearVolcanicLandformsSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearVolcanicLandformsSession(token, cancelActive = false) {
+        const session = volcanicLandformsSession;
+        if (!session || session.token !== token) return false;
+        volcanicLandformsSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearVolcanicLandformsSessionForTrigger(trigger) {
+        return Boolean(volcanicLandformsSession && volcanicLandformsSession.trigger === trigger && clearVolcanicLandformsSession(volcanicLandformsSession.token));
+    }
+    function getVolcanicLandformsStopContext(trigger) {
+        return volcanicLandformsSession && volcanicLandformsSession.trigger === trigger ? getVolcanicLandformsSession(volcanicLandformsSession.token) : null;
+    }
+    function captureVolcanicLandformsStopPress(button) {
+        const session = volcanicLandformsSession;
+        volcanicLandformsStopPress = session && getVolcanicLandformsSession(session.token) ? {button, session} : null;
+    }
+    function handleVolcanicLandformsStopClick(button) {
+        const press = volcanicLandformsStopPress; volcanicLandformsStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(volcanicLandformsSession), stopped: false};
+        if (volcanicLandformsSession !== press.session || !getVolcanicLandformsSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearVolcanicLandformsSession(press.session.token, true)};
+    }
+    function requestVolcanicLandformsP1Playback(trigger, items, mode) {
+        const token = issueVolcanicLandformsP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showVolcanicLandformsP1Menu(trigger, event) {
+        if (!volcanicLandformsEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveVolcanicLandformsP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1536)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1024)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1536) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1024) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", entry.panel.panelId === 0 ? "Volcanic Landforms 頂部標題朗讀選項" : "Volcanic Landforms 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); volcanicLandformsMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (volcanicLandformsMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveVolcanicLandformsP1(trigger) !== entry ||
+                !isVolcanicLandformsP1Selection(entry, items, mode)) return;
+            requestVolcanicLandformsP1Playback(trigger, items, mode);
+        };
+        if (entry.panel.panelId !== 0) menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createVolcanicLandformsEntries(context) {
+        if (!context || context !== volcanicLandformsContext || !context.ready || context.entries.size ||
+            !validateVolcanicLandformsDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "volcanic-landforms-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1536 / 1024", pointerEvents: "none"});
+        controls.className = "volcanic-landforms-controls";
+        controls.hidden = true;
+        const regions = [[300,14,1015,111],[35,128,390,226],[800,128,1138,226],
+            [35,559,390,657],[800,560,1242,658]];
+        const panelIndexes = [-1,0,1,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = panelIndexes[p] < 0 ? context.record.header : context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area volcanic-landforms-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", panel.panelId === 0 ? "Volcanic Landforms 頂部標題朗讀選項" : "Volcanic Landforms 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1536*100)+"%", top: (bounds[1]/1024*100)+"%",
+                width: ((bounds[2]-bounds[0])/1536*100)+"%", height: ((bounds[3]-bounds[1])/1024*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showVolcanicLandformsP1Menu(button, event));
+            context.entries.add(button);
+            volcanicLandformsEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 5;
+    }
     // Respiratory System: renderer-owned mixed-entry source.
     const respiratoryFile = "images/english/respiratory-system-basics.png";
     const respiratoryId = "respiratory-system-basics";
@@ -47472,6 +47773,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         gravityOrbitsEpoch++;
         expireGeneticsHeredity();
         geneticsHeredityEpoch++;
+        expireVolcanicLandformsSource();
+        volcanicLandformsEpoch++;
         expireDigestiveSource();
         digestiveEpoch++;
         expireRespiratory();
@@ -48505,6 +48808,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         if (geneticsHereditySpec.length === 1) registerGeneticsHereditySource(responseRoot, diagramContainer,
             geneticsHereditySpec[0].image, geneticsHeredityMatches[0]);
 
+        if (volcanicLandformsEnabled) {
+            const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+                (entry.id === volcanicLandformsId || entry.file === volcanicLandformsFile)) : [];
+            const specs = matches.length === 1 && diagrams.filter(entry => entry === matches[0]).length === 1
+                ? renderedSpecs.filter(entry => entry.spec.diagram === matches[0] && entry.spec.imageData.file === volcanicLandformsFile) : [];
+            if (specs.length === 1) registerVolcanicLandformsSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
+        }
+
         if (digestiveEnabled) {
             const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
                 (entry.id === digestiveId || entry.file === digestiveFile)) : [];
@@ -48888,6 +49199,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
         getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
         captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
+        consumeVolcanicLandformsP1Handoff, isVolcanicLandformsItem, beginVolcanicLandformsSession,
+        getVolcanicLandformsSession, getVolcanicLandformsStopContext, clearVolcanicLandformsSessionForTrigger,
+        captureVolcanicLandformsStopPress, handleVolcanicLandformsStopClick,
         consumeRespiratoryP1Handoff, isRespiratoryItem, beginRespiratorySession,
         getRespiratorySession, getRespiratoryStopContext, clearRespiratorySessionForTrigger,
         captureRespiratoryStopPress, handleRespiratoryStopClick,
@@ -53396,6 +53710,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -53627,7 +53942,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -53641,6 +53956,9 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const volcanicLandformsAuthorization = volcanicLandformsHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeVolcanicLandformsP1Handoff(volcanicLandformsHandoff, trigger, items) : null;
+    if (volcanicLandformsHandoff !== null && (!volcanicLandformsAuthorization || assetFile !== "images/english/volcanic-landforms-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null)) return false;
     const respiratoryAuthorization = respiratoryHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeRespiratoryP1Handoff(respiratoryHandoff, trigger, items) : null;
     if (respiratoryHandoff !== null && (!respiratoryAuthorization || assetFile !== "images/english/respiratory-system-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null)) return false;
@@ -53779,7 +54097,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -53927,6 +54245,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
+    const isVolcanicLandformsHandoff = Boolean(volcanicLandformsAuthorization);
     const isRespiratoryHandoff = Boolean(respiratoryAuthorization);
     const isDigestiveHandoff = Boolean(digestiveAuthorization);
     const isBodySystemsHandoff = Boolean(bodySystemsAuthorization);
@@ -54651,7 +54970,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -54742,6 +55061,7 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextRecord.imageId !== record.imageId ||
         !triggerPanel ||
         (triggerPanel !== record.panels.find(panel => panel.panelId === triggerPanel.panelId) &&
+            !(isVolcanicLandformsHandoff && triggerPanel === record.header) &&
             !(isDigestiveHandoff && triggerPanel === record.header) &&
             !(isRecyclingImageHandoff && triggerPanel === record.header) &&
             !(isRocksMineralsHandoff && triggerPanel === record.footer) &&
@@ -54792,7 +55112,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -54811,6 +55131,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
+                !(isVolcanicLandformsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) &&
                 !(isRespiratoryHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isRespiratoryItem(record, item)) &&
                 !(isDigestiveHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isDigestiveItem(record, item)) &&
                 !(isBodySystemsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isBodySystemsItem(record, item)) &&
@@ -55148,6 +55469,13 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const volcanicLandformsToken = isVolcanicLandformsHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginVolcanicLandformsSession(trigger, itemList, volcanicLandformsAuthorization.mode) : null;
+    if (isVolcanicLandformsHandoff && !volcanicLandformsToken) {
+        cancelEnglishImageTTSImageTextSequence(true);
+        setEnglishTTSStatus("Volcanic Landforms 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls(); return false;
+    }
     const respiratoryToken = isRespiratoryHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginRespiratorySession(trigger, itemList, respiratoryAuthorization.mode) : null;
     if (isRespiratoryHandoff && !respiratoryToken) {
@@ -55364,7 +55692,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isBacVirHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBacVirSession(bacVirToken))) &&
         (!isBodySystemsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getBodySystemsSession(bodySystemsToken))) &&
         (!isDigestiveHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getDigestiveSession(digestiveToken))) &&
-        (!isRespiratoryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratorySession(respiratoryToken)));
+        (!isRespiratoryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratorySession(respiratoryToken))) &&
+        (!isVolcanicLandformsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicLandformsSession(volcanicLandformsToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -55408,6 +55737,7 @@ function speakEnglishImageTTSImageTextSequence(
         const step = playbackSteps[itemIndex];
         const item = step && step.item;
         const itemPanel = item && (record.panels.find(panel => panel.items.includes(item)) ||
+            (isVolcanicLandformsHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isDigestiveHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isRecyclingImageHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isRocksMineralsHandoff && record.footer.items.includes(item) ? record.footer : null) ||
@@ -55515,6 +55845,12 @@ function speakEnglishImageTTSImageTextSequence(
             setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
+        }
+        if (isVolcanicLandformsHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true);
+            setEnglishTTSStatus("Volcanic Landforms：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls(); return false;
         }
         if (isRespiratoryHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
@@ -56028,7 +56364,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -59671,6 +60007,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicLandformsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRespiratoryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDigestiveStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
@@ -59731,6 +60068,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicLandformsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureRespiratoryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureDigestiveStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureBodySystemsStopPress(floatingStopButton);
@@ -59923,6 +60261,10 @@ function initializeEnglishTTS() {
             if (geneticsHeredity.handled) {
                 if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
+            }
+            const volcanicLandforms = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleVolcanicLandformsStopClick(floatingStopButton);
+            if (volcanicLandforms.handled) {
+                if (volcanicLandforms.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
             }
             const respiratory = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleRespiratoryStopClick(floatingStopButton);
             if (respiratory.handled) {

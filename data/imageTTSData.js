@@ -1,4 +1,21 @@
 const imageTTSData = {
+    // Volcanic Landforms: four-panel data and independent title.
+    "images/english/volcanic-landforms-basics.png": (() => {
+        const panels = [
+            [["Volcanic Cone"], ["Lava and ash build a volcanic cone."]],
+            [["Lava Plateau"], ["Lava spreads over a large area."]],
+            [["Volcanic Island"], ["A volcano can build an island."]],
+            [["Volcanic Landscape"], ["Volcanic activity creates different landforms."]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:text,menuLabel:text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:[{itemId:"u"+id,readingOrder:1,
+            sourceText:"Volcanic Landforms",ttsText:"Volcanic Landforms",menuLabel:"Volcanic Landforms（全圖標題）",includeInGroup:false}]};
+        return {imageId:"volcanic-landforms-basics",assetFile:"images/english/volcanic-landforms-basics.png",
+            contentType:"image-text",layout:"four-entries-and-header",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData,header};
+    })(),
     // Respiratory System: four-panel reading data.
     "images/english/respiratory-system-basics.png": (() => {
         const panels = [
