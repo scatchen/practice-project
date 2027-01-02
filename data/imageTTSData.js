@@ -1,4 +1,22 @@
 const imageTTSData = {
+    // Steam Engine: four-panel data and independent title.
+    "images/english/steam-engine-james-watt-basics.png": (() => {
+        const panels = [
+            [["Before the steam engine"], ["People and machines depended heavily on human, animal, wind, and water power."]],
+            [["James Watt"], ["James Watt improved the steam engine and made it much more useful."]],
+            [["How did it work?"], ["Steam pushed a piston, creating mechanical motion."], ["Steam"], ["Piston"], ["Water"]],
+            [["Impact of the steam engine"], ["Steam power helped drive factories, trains, and industry."],
+             ["It changed the world by making transportation and production faster and more efficient."]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:text,menuLabel:text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:[{itemId:"u"+id,readingOrder:1,
+            sourceText:"The Steam Engine — James Watt",ttsText:"The Steam Engine — James Watt",menuLabel:"The Steam Engine — James Watt（全圖標題）",includeInGroup:false}]};
+        return {imageId:"steam-engine-james-watt-basics",assetFile:"images/english/steam-engine-james-watt-basics.png",
+            contentType:"image-text",layout:"four-entries-and-header",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData,header};
+    })(),
     // Weathering: four-panel data and independent title.
     "images/english/weathering-basics.png": (() => {
         const panels = [
