@@ -1,4 +1,29 @@
 const imageTTSData = {
+    // Work and Mechanical Energy: four-panel data.
+    "images/english/work-and-mechanical-energy-basics.png": (() => {
+        const panels = [
+            [["What is Work?"],["Work is done when a force makes an object move (displace)."],["force"],["displacement"]],
+            [["Work Depends on Force and Distance"],["Work is greater when the force is larger or the distance is longer."],
+             ["Work = Force × Distance","Work equals force times distance."],["W = F × d","W equals F times d.",null,false],
+             ["same force",null,"same force（左圖）"],["short distance"],["less work"],
+             ["same force",null,"same force（右圖）",false],["long distance"],["more work"]],
+            [["What is Mechanical Energy?"],["Mechanical energy is the energy of motion and position."],
+             ["It includes kinetic energy and potential energy."],
+             ["Mechanical Energy = Kinetic Energy + Potential Energy","Mechanical energy equals kinetic energy plus potential energy."],
+             ["Kinetic Energy (KE)","Kinetic Energy, K E"],["Energy of motion"],
+             ["Potential Energy (PE)","Potential Energy, P E"],["Energy of position"]],
+            [["Energy Changes During Motion"],["When an object moves, its potential energy and kinetic energy can change."],
+             ["High position"],["High potential energy"],["Low kinetic energy"],["Falling"],
+             ["Potential energy decreases"],["Kinetic energy increases"],["Low position"],
+             ["Low potential energy"],["High kinetic energy"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text, spoken, label, include], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:spoken || text,menuLabel:label || text,includeInGroup:include !== false}))}));
+        return {imageId:"work-and-mechanical-energy-basics",assetFile:"images/english/work-and-mechanical-energy-basics.png",contentType:"image-text",
+            layout:"four-panels",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData,header:{panelId:0,readingOrder:0,items:[]}};
+    })(),
     // Periodic Table: four-panel data and bubble entry.
     "images/english/periodic-table-basics.png": (() => {
         const panels = [
