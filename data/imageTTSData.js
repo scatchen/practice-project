@@ -1,4 +1,25 @@
 const imageTTSData = {
+    // Weathering: four-panel data and independent title.
+    "images/english/weathering-basics.png": (() => {
+        const panels = [
+            [["Weathering", "Weathering（P1 標題）"], ["Weathering breaks rocks into smaller pieces."]],
+            [["Physical Weathering"], ["Rocks can crack when water freezes in cracks."], ["Water enters cracks."],
+             ["Water freezes and expands."], ["The crack gets bigger."]],
+            [["Chemical Weathering"], ["Water and chemicals can change rocks over time."],
+             ["Rainwater can contain weak acids, such as carbonic acid."], ["The rock slowly dissolves or changes."]],
+            [["Weathering Changes Landforms"], ["Weathering slowly changes rocks and landscapes."],
+             ["A large rock or mountain."], ["Weathering creates cracks and breaks the rock."],
+             ["The rock becomes smaller pieces, soil, and rock fragments."]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text,label], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:text,menuLabel:label || text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:[{itemId:"u"+id,readingOrder:1,
+            sourceText:"Weathering",ttsText:"Weathering",menuLabel:"Weathering（全圖標題）",includeInGroup:false}]};
+        return {imageId:"weathering-basics",assetFile:"images/english/weathering-basics.png",
+            contentType:"image-text",layout:"four-entries-and-header",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData,header};
+    })(),
     // Volcanic Landforms: four-panel data and independent title.
     "images/english/volcanic-landforms-basics.png": (() => {
         const panels = [
