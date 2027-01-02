@@ -6203,6 +6203,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/printing-press-johannes-gutenberg-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Printing Press 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/steam-engine-james-watt-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7953,6 +7984,10 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const printingPressSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressStopContext(imageTextTrigger);
+            if (printingPressSessionCheck && printingPressSessionCheck.trigger === imageTextTrigger &&
+                printingPressSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
             const steamEngineSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineStopContext(imageTextTrigger);
             if (steamEngineSessionCheck && steamEngineSessionCheck.trigger === imageTextTrigger &&
                 steamEngineSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8544,6 +8579,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPrintingPressSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSteamEngineSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearWeatheringSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearVolcanicLandformsSessionForTrigger(sequenceTrigger);
@@ -13735,6 +13771,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) return true;
@@ -41718,6 +41755,270 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 5;
     }
+    // Printing Press: renderer-owned panel and independent header source.
+    const printingPressFile = "images/english/printing-press-johannes-gutenberg-basics.png";
+    const printingPressId = "printing-press-johannes-gutenberg-basics";
+    const printingPressEnabled = true;
+    let printingPressContext = null, printingPressEpoch = 0;
+    const printingPressOrigins = new WeakMap();
+    const printingPressEntries = new WeakMap(), printingPressHandoffs = new WeakMap();
+    let printingPressMenuIdentity = null, printingPressSession = null, printingPressStopPress = null;
+    function validatePrintingPressDraft(record) {
+        const expected = {"imageId":"printing-press-johannes-gutenberg-basics","assetFile":"images/english/printing-press-johannes-gutenberg-basics.png","contentType":"image-text","layout":"four-entries-and-header","transcriptStatus":"verified","coordinateStatus":"estimated","overlayRuntimeStatus":"not-tested","sourceImageDimensions":{"width":1536,"height":1024},"panels":[{"panelId":1,"readingOrder":1,"items":[{"itemId":"u1","readingOrder":1,"sourceText":"Before the printing press","ttsText":"Before the printing press","menuLabel":"Before the printing press","includeInGroup":true},{"itemId":"u2","readingOrder":2,"sourceText":"Books had to be copied by hand.","ttsText":"Books had to be copied by hand.","menuLabel":"Books had to be copied by hand.","includeInGroup":true},{"itemId":"u3","readingOrder":3,"sourceText":"It was very slow and took a lot of time.","ttsText":"It was very slow and took a lot of time.","menuLabel":"It was very slow and took a lot of time.","includeInGroup":true}]},{"panelId":2,"readingOrder":2,"items":[{"itemId":"u4","readingOrder":1,"sourceText":"Johannes Gutenberg","ttsText":"Johannes Gutenberg","menuLabel":"Johannes Gutenberg","includeInGroup":true},{"itemId":"u5","readingOrder":2,"sourceText":"Johannes Gutenberg developed a printing press with movable metal type in the 15th century.","ttsText":"Johannes Gutenberg developed a printing press with movable metal type in the fifteenth century.","menuLabel":"Johannes Gutenberg developed a printing press with movable metal type in the 15th century.","includeInGroup":true}]},{"panelId":3,"readingOrder":3,"items":[{"itemId":"u6","readingOrder":1,"sourceText":"How the printing press worked","ttsText":"How the printing press worked","menuLabel":"How the printing press worked","includeInGroup":true},{"itemId":"u7","readingOrder":2,"sourceText":"Letters were arranged, inked, and pressed onto paper.","ttsText":"Letters were arranged, inked, and pressed onto paper.","menuLabel":"Letters were arranged, inked, and pressed onto paper.","includeInGroup":true},{"itemId":"u8","readingOrder":3,"sourceText":"Arrange","ttsText":"Arrange","menuLabel":"Arrange","includeInGroup":true},{"itemId":"u9","readingOrder":4,"sourceText":"Movable metal type letters were arranged to form words.","ttsText":"Movable metal type letters were arranged to form words.","menuLabel":"Movable metal type letters were arranged to form words.","includeInGroup":true},{"itemId":"u10","readingOrder":5,"sourceText":"Ink","ttsText":"Ink","menuLabel":"Ink","includeInGroup":true},{"itemId":"u11","readingOrder":6,"sourceText":"Ink was applied to the letters.","ttsText":"Ink was applied to the letters.","menuLabel":"Ink was applied to the letters.","includeInGroup":true},{"itemId":"u12","readingOrder":7,"sourceText":"Press","ttsText":"Press","menuLabel":"Press","includeInGroup":true},{"itemId":"u13","readingOrder":8,"sourceText":"The inked letters were pressed onto paper.","ttsText":"The inked letters were pressed onto paper.","menuLabel":"The inked letters were pressed onto paper.","includeInGroup":true},{"itemId":"u14","readingOrder":9,"sourceText":"Print","ttsText":"Print","menuLabel":"Print","includeInGroup":true},{"itemId":"u15","readingOrder":10,"sourceText":"A printed page was made.","ttsText":"A printed page was made.","menuLabel":"A printed page was made.","includeInGroup":true}]},{"panelId":4,"readingOrder":4,"items":[{"itemId":"u16","readingOrder":1,"sourceText":"Impact on the world","ttsText":"Impact on the world","menuLabel":"Impact on the world","includeInGroup":true},{"itemId":"u17","readingOrder":2,"sourceText":"Printing made books and knowledge easier to share.","ttsText":"Printing made books and knowledge easier to share.","menuLabel":"Printing made books and knowledge easier to share.","includeInGroup":true},{"itemId":"u18","readingOrder":3,"sourceText":"More people could read and learn, and new ideas spread around the world.","ttsText":"More people could read and learn, and new ideas spread around the world.","menuLabel":"More people could read and learn, and new ideas spread around the world.","includeInGroup":true},{"itemId":"u19","readingOrder":4,"sourceText":"Science","ttsText":"Science","menuLabel":"Science","includeInGroup":true},{"itemId":"u20","readingOrder":5,"sourceText":"History","ttsText":"History","menuLabel":"History","includeInGroup":true},{"itemId":"u21","readingOrder":6,"sourceText":"Ideas","ttsText":"Ideas","menuLabel":"Ideas","includeInGroup":true},{"itemId":"u22","readingOrder":7,"sourceText":"Culture","ttsText":"Culture","menuLabel":"Culture","includeInGroup":true},{"itemId":"u23","readingOrder":8,"sourceText":"Knowledge","ttsText":"Knowledge","menuLabel":"Knowledge","includeInGroup":true},{"itemId":"u24","readingOrder":9,"sourceText":"Education","ttsText":"Education","menuLabel":"Education","includeInGroup":true},{"itemId":"u25","readingOrder":10,"sourceText":"A brighter future.","ttsText":"A brighter future.","menuLabel":"A brighter future.","includeInGroup":true}]}],"header":{"panelId":0,"readingOrder":0,"items":[{"itemId":"u26","readingOrder":1,"sourceText":"The Printing Press — Johannes Gutenberg","ttsText":"The Printing Press — Johannes Gutenberg","menuLabel":"The Printing Press — Johannes Gutenberg（全圖標題）","includeInGroup":false}]}};
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[printingPressFile]) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === printingPressFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === printingPressId || imageTTSData[k].assetFile === printingPressFile));
+        return identities.length === 1 && identities[0] === printingPressFile && JSON.stringify(record) === JSON.stringify(expected);
+    }
+    function expirePrintingPressSource() {
+        const context = printingPressContext;
+        if (!context) return;
+        if (printingPressSession && printingPressSession.context === context)
+            clearPrintingPressSession(printingPressSession.token, true);
+        printingPressContext = null;
+        printingPressOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            printingPressEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerPrintingPressSource(root, container, image, diagram) {
+        if (!printingPressEnabled || typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === printingPressId || item.file === printingPressFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[printingPressFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== printingPressId ||
+            diagram.file !== printingPressFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== printingPressFile ||
+            !validatePrintingPressDraft(record)) return false;
+        expirePrintingPressSource();
+        const epoch = printingPressEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => printingPressContext === context && epoch === printingPressEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === printingPressFile && printingPressOrigins.get(image) === context &&
+            validatePrintingPressDraft(record);
+        const inspect = records => {
+            if (printingPressContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expirePrintingPressSource();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1536 || image.naturalHeight !== 1024) { expirePrintingPressSource(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createPrintingPressEntries(context)) expirePrintingPressSource();
+        };
+        context.error = () => { if (printingPressContext === context) expirePrintingPressSource(); };
+        context.observer = new MutationObserver(inspect);
+        printingPressContext = context;
+        printingPressOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return printingPressContext === context;
+    }
+    function resolvePrintingPressP1(trigger) {
+        const context = printingPressContext, entry = trigger && printingPressEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expirePrintingPressSource(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === printingPressId || item.file === printingPressFile)) : [];
+        if (context !== printingPressContext || !context.ready || context.epoch !== printingPressEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== printingPressId ||
+            context.diagram.file !== printingPressFile || printingPressOrigins.get(context.image) !== context ||
+            !validatePrintingPressDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== printingPressFile || !context.image.complete ||
+            context.image.naturalWidth !== 1536 || context.image.naturalHeight !== 1024 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !(context.record.panels.includes(entry.panel) || entry.panel === context.record.header) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isPrintingPressP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        if (entry.panel === entry.context.record.header) return mode === "single" && items.length === 1 && entry.allowed.includes(items[0]);
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issuePrintingPressP1Handoff(trigger, items, mode) {
+        if (!printingPressEnabled) return null;
+        const entry = resolvePrintingPressP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPrintingPressP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        printingPressHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumePrintingPressP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = printingPressHandoffs.get(token);
+        printingPressHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolvePrintingPressP1(trigger) !== handoff.entry ||
+            !isPrintingPressP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isPrintingPressItem(record, item) {
+        return validatePrintingPressDraft(record) && (record.panels.some(panel => panel.items.includes(item)) || record.header.items.includes(item));
+    }
+    function beginPrintingPressSession(trigger, items, mode) {
+        const entry = resolvePrintingPressP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPrintingPressP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        printingPressSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getPrintingPressSession(token) {
+        const session = printingPressSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolvePrintingPressP1(session.trigger);
+        if (printingPressSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isPrintingPressP1Selection(entry, session.items, session.mode)) {
+            if (printingPressSession === session) clearPrintingPressSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearPrintingPressSession(token, cancelActive = false) {
+        const session = printingPressSession;
+        if (!session || session.token !== token) return false;
+        printingPressSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearPrintingPressSessionForTrigger(trigger) {
+        return Boolean(printingPressSession && printingPressSession.trigger === trigger && clearPrintingPressSession(printingPressSession.token));
+    }
+    function getPrintingPressStopContext(trigger) {
+        return printingPressSession && printingPressSession.trigger === trigger ? getPrintingPressSession(printingPressSession.token) : null;
+    }
+    function capturePrintingPressStopPress(button) {
+        const session = printingPressSession;
+        printingPressStopPress = session && getPrintingPressSession(session.token) ? {button, session} : null;
+    }
+    function handlePrintingPressStopClick(button) {
+        const press = printingPressStopPress; printingPressStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(printingPressSession), stopped: false};
+        if (printingPressSession !== press.session || !getPrintingPressSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearPrintingPressSession(press.session.token, true)};
+    }
+    function requestPrintingPressP1Playback(trigger, items, mode) {
+        const token = issuePrintingPressP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showPrintingPressP1Menu(trigger, event) {
+        if (!printingPressEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolvePrintingPressP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1536)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1024)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1536) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1024) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", entry.panel.panelId === 0 ? "Printing Press 頂部標題朗讀選項" : "Printing Press 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); printingPressMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (printingPressMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolvePrintingPressP1(trigger) !== entry ||
+                !isPrintingPressP1Selection(entry, items, mode)) return;
+            requestPrintingPressP1Playback(trigger, items, mode);
+        };
+        if (entry.panel.panelId !== 0) menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createPrintingPressEntries(context) {
+        if (!context || context !== printingPressContext || !context.ready || context.entries.size ||
+            !validatePrintingPressDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "printing-press-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1536 / 1024", pointerEvents: "none"});
+        controls.className = "printing-press-controls";
+        controls.hidden = true;
+        const regions = [[150,0,1400,99],[110,145,635,245],[870,117,1270,215],
+            [100,580,720,680],[805,645,1355,745]];
+        const panelIndexes = [-1,0,1,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = panelIndexes[p] < 0 ? context.record.header : context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area printing-press-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", panel.panelId === 0 ? "Printing Press 頂部標題朗讀選項" : "Printing Press 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1536*100)+"%", top: (bounds[1]/1024*100)+"%",
+                width: ((bounds[2]-bounds[0])/1536*100)+"%", height: ((bounds[3]-bounds[1])/1024*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showPrintingPressP1Menu(button, event));
+            context.entries.add(button);
+            printingPressEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 5;
+    }
     // Respiratory System: renderer-owned mixed-entry source.
     const respiratoryFile = "images/english/respiratory-system-basics.png";
     const respiratoryId = "respiratory-system-basics";
@@ -48377,6 +48678,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         geneticsHeredityEpoch++;
         expireSteamEngineSource();
         steamEngineEpoch++;
+        expirePrintingPressSource();
+        printingPressEpoch++;
         expireWeatheringSource();
         weatheringEpoch++;
         expireVolcanicLandformsSource();
@@ -49422,6 +49725,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             if (specs.length === 1) registerSteamEngineSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
         }
 
+        if (printingPressEnabled) {
+            const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+                (entry.id === printingPressId || entry.file === printingPressFile)) : [];
+            const specs = matches.length === 1 && diagrams.filter(entry => entry === matches[0]).length === 1
+                ? renderedSpecs.filter(entry => entry.spec.diagram === matches[0] && entry.spec.imageData.file === printingPressFile) : [];
+            if (specs.length === 1) registerPrintingPressSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
+        }
+
         if (weatheringEnabled) {
             const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
                 (entry.id === weatheringId || entry.file === weatheringFile)) : [];
@@ -49821,6 +50132,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
         getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
         captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
+        consumePrintingPressP1Handoff, isPrintingPressItem, beginPrintingPressSession,
+        getPrintingPressSession, getPrintingPressStopContext, clearPrintingPressSessionForTrigger,
+        capturePrintingPressStopPress, handlePrintingPressStopClick,
         consumeSteamEngineP1Handoff, isSteamEngineItem, beginSteamEngineSession,
         getSteamEngineSession, getSteamEngineStopContext, clearSteamEngineSessionForTrigger,
         captureSteamEngineStopPress, handleSteamEngineStopClick,
@@ -54338,6 +54652,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -54572,7 +54887,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null, printingPressHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -54586,6 +54901,9 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const printingPressAuthorization = printingPressHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePrintingPressP1Handoff(printingPressHandoff, trigger, items) : null;
+    if (printingPressHandoff !== null && (!printingPressAuthorization || assetFile !== "images/english/printing-press-johannes-gutenberg-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null)) return false;
     const steamEngineAuthorization = steamEngineHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeSteamEngineP1Handoff(steamEngineHandoff, trigger, items) : null;
     if (steamEngineHandoff !== null && (!steamEngineAuthorization || assetFile !== "images/english/steam-engine-james-watt-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null)) return false;
@@ -54733,7 +55051,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = printingPressAuthorization ? printingPressAuthorization.record : steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -54881,6 +55199,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
+    const isPrintingPressHandoff = Boolean(printingPressAuthorization);
     const isSteamEngineHandoff = Boolean(steamEngineAuthorization);
     const isWeatheringHandoff = Boolean(weatheringAuthorization);
     const isVolcanicLandformsHandoff = Boolean(volcanicLandformsAuthorization);
@@ -55608,7 +55927,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff || isPrintingPressHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -55699,6 +56018,7 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextRecord.imageId !== record.imageId ||
         !triggerPanel ||
         (triggerPanel !== record.panels.find(panel => panel.panelId === triggerPanel.panelId) &&
+            !(isPrintingPressHandoff && triggerPanel === record.header) &&
             !(isSteamEngineHandoff && triggerPanel === record.header) &&
             !(isWeatheringHandoff && triggerPanel === record.header) &&
             !(isVolcanicLandformsHandoff && triggerPanel === record.header) &&
@@ -55752,7 +56072,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff && !isPrintingPressHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -55771,6 +56091,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
+                !(isPrintingPressHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) &&
                 !(isSteamEngineHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) &&
                 !(isWeatheringHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) &&
                 !(isVolcanicLandformsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isVolcanicLandformsItem(record, item)) &&
@@ -56111,6 +56432,12 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const printingPressToken = isPrintingPressHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginPrintingPressSession(trigger, itemList, printingPressAuthorization.mode) : null;
+    if (isPrintingPressHandoff && !printingPressToken) {
+        cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Printing Press 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls(); return false;
+    }
     const steamEngineToken = isSteamEngineHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginSteamEngineSession(trigger, itemList, steamEngineAuthorization.mode) : null;
     if (isSteamEngineHandoff && !steamEngineToken) {
@@ -56349,7 +56676,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isRespiratoryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getRespiratorySession(respiratoryToken))) &&
         (!isVolcanicLandformsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicLandformsSession(volcanicLandformsToken))) &&
         (!isWeatheringHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWeatheringSession(weatheringToken))) &&
-        (!isSteamEngineHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineSession(steamEngineToken)));
+        (!isSteamEngineHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineSession(steamEngineToken))) &&
+        (!isPrintingPressHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressSession(printingPressToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -56393,6 +56721,7 @@ function speakEnglishImageTTSImageTextSequence(
         const step = playbackSteps[itemIndex];
         const item = step && step.item;
         const itemPanel = item && (record.panels.find(panel => panel.items.includes(item)) ||
+            (isPrintingPressHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isSteamEngineHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isWeatheringHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isVolcanicLandformsHandoff && record.header.items.includes(item) ? record.header : null) ||
@@ -56503,6 +56832,11 @@ function speakEnglishImageTTSImageTextSequence(
             setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
+        }
+        if (isPrintingPressHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Printing Press：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls(); return false;
         }
         if (isSteamEngineHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
@@ -57032,7 +57366,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isPrintingPressHandoff || isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -60675,6 +61009,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWeatheringStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicLandformsStopPress(floatingStopButton);
@@ -60738,6 +61073,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWeatheringStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureVolcanicLandformsStopPress(floatingStopButton);
@@ -60933,6 +61269,10 @@ function initializeEnglishTTS() {
             if (geneticsHeredity.handled) {
                 if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
+            }
+            const printingPress = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handlePrintingPressStopClick(floatingStopButton);
+            if (printingPress.handled) {
+                if (printingPress.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
             }
             const steamEngine = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleSteamEngineStopClick(floatingStopButton);
             if (steamEngine.handled) {

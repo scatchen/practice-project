@@ -1,4 +1,26 @@
 const imageTTSData = {
+    // Printing Press: four-panel data and independent title.
+    "images/english/printing-press-johannes-gutenberg-basics.png": (() => {
+        const panels = [
+            [["Before the printing press"], ["Books had to be copied by hand."], ["It was very slow and took a lot of time."]],
+            [["Johannes Gutenberg"], ["Johannes Gutenberg developed a printing press with movable metal type in the 15th century.", "Johannes Gutenberg developed a printing press with movable metal type in the fifteenth century."]],
+            [["How the printing press worked"], ["Letters were arranged, inked, and pressed onto paper."],
+             ["Arrange"], ["Movable metal type letters were arranged to form words."], ["Ink"], ["Ink was applied to the letters."],
+             ["Press"], ["The inked letters were pressed onto paper."], ["Print"], ["A printed page was made."]],
+            [["Impact on the world"], ["Printing made books and knowledge easier to share."],
+             ["More people could read and learn, and new ideas spread around the world."],
+             ["Science"], ["History"], ["Ideas"], ["Culture"], ["Knowledge"], ["Education"], ["A brighter future."]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text, spoken], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:spoken || text,menuLabel:text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:[{itemId:"u"+id,readingOrder:1,
+            sourceText:"The Printing Press — Johannes Gutenberg",ttsText:"The Printing Press — Johannes Gutenberg",
+            menuLabel:"The Printing Press — Johannes Gutenberg（全圖標題）",includeInGroup:false}]};
+        return {imageId:"printing-press-johannes-gutenberg-basics",assetFile:"images/english/printing-press-johannes-gutenberg-basics.png",
+            contentType:"image-text",layout:"four-entries-and-header",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1536,height:1024},panels:panelData,header};
+    })(),
     // Steam Engine: four-panel data and independent title.
     "images/english/steam-engine-james-watt-basics.png": (() => {
         const panels = [
