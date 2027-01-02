@@ -1,4 +1,30 @@
 const imageTTSData = {
+    // Simple Chemistry: four-panel data and bubble entries.
+    "images/english/simple-chemistry-basics.png": (() => {
+        const panels = [
+            [["Simple Chemistry"],["Small particles. Big changes!"],["Chemistry helps us understand the world around us!"],["SCIENCE"],["CHEMISTRY"]],
+            [["1. Atoms","One, Atoms"],["Everything around us is made of tiny particles called atoms."],["Atoms are the building blocks of matter."],
+             ["Atoms are very, very small!"],["We can’t see them with our eyes."],["Atom"],["= proton (positive)","equals proton positive"],
+             ["= neutron (no charge)","equals neutron no charge"],["= electron (negative)","equals electron negative"]],
+            [["2. Elements and Molecules","Two, Elements and Molecules"],["Atoms can join together to form elements or molecules."],
+             ["Elements are made of only one kind of atom."],["Molecules are made of two or more atoms."],
+             ["Element",null,"Element（左欄）"],["Oxygen (O₂)","oxygen, O two"],["(two oxygen atoms)"],
+             ["Molecule"],["Water (H₂O)","water, H two O"],["(two hydrogen atoms and one oxygen atom)"],
+             ["Element",null,"Element（右欄）"],["Carbon (C)","carbon, C"],["(one kind of atom)"],
+             ["Atoms are like LEGO blocks."],["They can build different things!"]],
+            [["3. Chemical Change","Three, Chemical Change"],["When atoms rearrange, a new substance is formed."],
+             ["This is called a chemical change."],["It can be seen in things like burning, rusting, or cooking."],
+             ["Burning is a chemical change."],["New substances are made!"],["Before"],
+             ["(Paraffin wax + oxygen)","paraffin wax plus oxygen"],["After"],
+             ["(Carbon dioxide + water + ash)","carbon dioxide plus water plus ash"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text, spoken, label], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:spoken || text,menuLabel:label || text,includeInGroup:true}))}));
+        return {imageId:"simple-chemistry-basics",assetFile:"images/english/simple-chemistry-basics.png",contentType:"image-text",
+            layout:"four-panels-and-bubbles",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1254,height:1254},panels:panelData,header:{panelId:0,readingOrder:0,items:[]}};
+    })(),
     // Simple Physics: eight-panel data and independent text.
     "images/english/simple-physics-basics.png": (() => {
         const panels = [
