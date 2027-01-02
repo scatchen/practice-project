@@ -1,4 +1,27 @@
 const imageTTSData = {
+    // Periodic Table: four-panel data and bubble entry.
+    "images/english/periodic-table-basics.png": (() => {
+        const panels = [
+            [["1. What is the Periodic Table?","One, What is the Periodic Table?"],
+             ["The periodic table organizes all elements by their atomic number."],["Periodic Table of the Elements"]],
+            [["2. Periods & Groups","Two, Periods and Groups"],["Periods"],["Groups"]],
+            [["3. Metals, Nonmetals & Metalloids","Three, Metals, Nonmetals and Metalloids"],["Metals"],["Nonmetals"],["Metalloids"],
+             ["Metals, nonmetals, and metalloids have different properties."]],
+            [["4. Reading an Element","Four, Reading an Element"],["Atomic number (number of protons)"],["8","eight","8（氧：原子序）"],
+             ["Symbol (1 or 2 letters)","Symbol, one or two letters"],["O","O","O（氧：符號）"],["Element name"],["Oxygen"],
+             ["Atomic mass (average mass)"],["16.00","sixteen point zero zero","16.00（氧：原子量）"],
+             ["Each element has a unique atomic number!"],["6","six","6（碳：原子序）"],["C","C","C（碳：符號）"],["Carbon"],
+             ["12.01","twelve point zero one","12.01（碳：原子量）"],["1","one","1（氫：原子序）"],["H","H","H（氫：符號）"],["Hydrogen"],
+             ["1.01","one point zero one","1.01（氫：原子量）"],["26","twenty-six","26（鐵：原子序）"],["Fe","F E","Fe（鐵：符號）"],["Iron"],
+             ["55.85","fifty-five point eight five","55.85（鐵：原子量）"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text, spoken, label], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:spoken || text,menuLabel:label || text,includeInGroup:true}))}));
+        return {imageId:"periodic-table-basics",assetFile:"images/english/periodic-table-basics.png",contentType:"image-text",
+            layout:"four-panels-and-bubbles",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1448,height:1086},panels:panelData,header:{panelId:0,readingOrder:0,items:[]}};
+    })(),
     // Simple Chemistry: four-panel data and bubble entries.
     "images/english/simple-chemistry-basics.png": (() => {
         const panels = [

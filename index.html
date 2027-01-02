@@ -6234,6 +6234,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/periodic-table-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPeriodicTableStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Periodic Table 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/simple-chemistry-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimpleChemistryStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -8050,6 +8081,10 @@ function positionEnglishTTSFloatingStopButton() {
             if (simplePhysicsSessionCheck && simplePhysicsSessionCheck.trigger === imageTextTrigger &&
                 simplePhysicsSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
+            const periodicTableSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPeriodicTableStopContext(imageTextTrigger);
+            if (periodicTableSessionCheck && periodicTableSessionCheck.trigger === imageTextTrigger &&
+                periodicTableSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
             const simpleChemistrySessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimpleChemistryStopContext(imageTextTrigger);
             if (simpleChemistrySessionCheck && simpleChemistrySessionCheck.trigger === imageTextTrigger &&
                 simpleChemistrySessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8650,6 +8685,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSimplePhysicsSessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPeriodicTableSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSimpleChemistrySessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPrintingPressSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSteamEngineSessionForTrigger(sequenceTrigger);
@@ -13844,6 +13880,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPeriodicTableItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimpleChemistryItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return true;
@@ -42357,6 +42394,269 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 8;
     }
+    // Periodic Table: renderer-owned panel and independent header source.
+    const periodicTableFile = "images/english/periodic-table-basics.png";
+    const periodicTableId = "periodic-table-basics";
+    const periodicTableEnabled = true;
+    let periodicTableContext = null, periodicTableEpoch = 0;
+    const periodicTableOrigins = new WeakMap();
+    const periodicTableEntries = new WeakMap(), periodicTableHandoffs = new WeakMap();
+    let periodicTableMenuIdentity = null, periodicTableSession = null, periodicTableStopPress = null;
+    function validatePeriodicTableDraft(record) {
+        const expected = {"imageId":"periodic-table-basics","assetFile":"images/english/periodic-table-basics.png","contentType":"image-text","layout":"four-panels-and-bubbles","transcriptStatus":"verified","coordinateStatus":"estimated","overlayRuntimeStatus":"not-tested","sourceImageDimensions":{"width":1448,"height":1086},"panels":[{"panelId":1,"readingOrder":1,"items":[{"itemId":"u1","readingOrder":1,"sourceText":"1. What is the Periodic Table?","ttsText":"One, What is the Periodic Table?","menuLabel":"1. What is the Periodic Table?","includeInGroup":true},{"itemId":"u2","readingOrder":2,"sourceText":"The periodic table organizes all elements by their atomic number.","ttsText":"The periodic table organizes all elements by their atomic number.","menuLabel":"The periodic table organizes all elements by their atomic number.","includeInGroup":true},{"itemId":"u3","readingOrder":3,"sourceText":"Periodic Table of the Elements","ttsText":"Periodic Table of the Elements","menuLabel":"Periodic Table of the Elements","includeInGroup":true}]},{"panelId":2,"readingOrder":2,"items":[{"itemId":"u4","readingOrder":1,"sourceText":"2. Periods & Groups","ttsText":"Two, Periods and Groups","menuLabel":"2. Periods & Groups","includeInGroup":true},{"itemId":"u5","readingOrder":2,"sourceText":"Periods","ttsText":"Periods","menuLabel":"Periods","includeInGroup":true},{"itemId":"u6","readingOrder":3,"sourceText":"Groups","ttsText":"Groups","menuLabel":"Groups","includeInGroup":true}]},{"panelId":3,"readingOrder":3,"items":[{"itemId":"u7","readingOrder":1,"sourceText":"3. Metals, Nonmetals & Metalloids","ttsText":"Three, Metals, Nonmetals and Metalloids","menuLabel":"3. Metals, Nonmetals & Metalloids","includeInGroup":true},{"itemId":"u8","readingOrder":2,"sourceText":"Metals","ttsText":"Metals","menuLabel":"Metals","includeInGroup":true},{"itemId":"u9","readingOrder":3,"sourceText":"Nonmetals","ttsText":"Nonmetals","menuLabel":"Nonmetals","includeInGroup":true},{"itemId":"u10","readingOrder":4,"sourceText":"Metalloids","ttsText":"Metalloids","menuLabel":"Metalloids","includeInGroup":true},{"itemId":"u11","readingOrder":5,"sourceText":"Metals, nonmetals, and metalloids have different properties.","ttsText":"Metals, nonmetals, and metalloids have different properties.","menuLabel":"Metals, nonmetals, and metalloids have different properties.","includeInGroup":true}]},{"panelId":4,"readingOrder":4,"items":[{"itemId":"u12","readingOrder":1,"sourceText":"4. Reading an Element","ttsText":"Four, Reading an Element","menuLabel":"4. Reading an Element","includeInGroup":true},{"itemId":"u13","readingOrder":2,"sourceText":"Atomic number (number of protons)","ttsText":"Atomic number (number of protons)","menuLabel":"Atomic number (number of protons)","includeInGroup":true},{"itemId":"u14","readingOrder":3,"sourceText":"8","ttsText":"eight","menuLabel":"8（氧：原子序）","includeInGroup":true},{"itemId":"u15","readingOrder":4,"sourceText":"Symbol (1 or 2 letters)","ttsText":"Symbol, one or two letters","menuLabel":"Symbol (1 or 2 letters)","includeInGroup":true},{"itemId":"u16","readingOrder":5,"sourceText":"O","ttsText":"O","menuLabel":"O（氧：符號）","includeInGroup":true},{"itemId":"u17","readingOrder":6,"sourceText":"Element name","ttsText":"Element name","menuLabel":"Element name","includeInGroup":true},{"itemId":"u18","readingOrder":7,"sourceText":"Oxygen","ttsText":"Oxygen","menuLabel":"Oxygen","includeInGroup":true},{"itemId":"u19","readingOrder":8,"sourceText":"Atomic mass (average mass)","ttsText":"Atomic mass (average mass)","menuLabel":"Atomic mass (average mass)","includeInGroup":true},{"itemId":"u20","readingOrder":9,"sourceText":"16.00","ttsText":"sixteen point zero zero","menuLabel":"16.00（氧：原子量）","includeInGroup":true},{"itemId":"u21","readingOrder":10,"sourceText":"Each element has a unique atomic number!","ttsText":"Each element has a unique atomic number!","menuLabel":"Each element has a unique atomic number!","includeInGroup":true},{"itemId":"u22","readingOrder":11,"sourceText":"6","ttsText":"six","menuLabel":"6（碳：原子序）","includeInGroup":true},{"itemId":"u23","readingOrder":12,"sourceText":"C","ttsText":"C","menuLabel":"C（碳：符號）","includeInGroup":true},{"itemId":"u24","readingOrder":13,"sourceText":"Carbon","ttsText":"Carbon","menuLabel":"Carbon","includeInGroup":true},{"itemId":"u25","readingOrder":14,"sourceText":"12.01","ttsText":"twelve point zero one","menuLabel":"12.01（碳：原子量）","includeInGroup":true},{"itemId":"u26","readingOrder":15,"sourceText":"1","ttsText":"one","menuLabel":"1（氫：原子序）","includeInGroup":true},{"itemId":"u27","readingOrder":16,"sourceText":"H","ttsText":"H","menuLabel":"H（氫：符號）","includeInGroup":true},{"itemId":"u28","readingOrder":17,"sourceText":"Hydrogen","ttsText":"Hydrogen","menuLabel":"Hydrogen","includeInGroup":true},{"itemId":"u29","readingOrder":18,"sourceText":"1.01","ttsText":"one point zero one","menuLabel":"1.01（氫：原子量）","includeInGroup":true},{"itemId":"u30","readingOrder":19,"sourceText":"26","ttsText":"twenty-six","menuLabel":"26（鐵：原子序）","includeInGroup":true},{"itemId":"u31","readingOrder":20,"sourceText":"Fe","ttsText":"F E","menuLabel":"Fe（鐵：符號）","includeInGroup":true},{"itemId":"u32","readingOrder":21,"sourceText":"Iron","ttsText":"Iron","menuLabel":"Iron","includeInGroup":true},{"itemId":"u33","readingOrder":22,"sourceText":"55.85","ttsText":"fifty-five point eight five","menuLabel":"55.85（鐵：原子量）","includeInGroup":true}]}],"header":{"panelId":0,"readingOrder":0,"items":[]}};
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[periodicTableFile]) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === periodicTableFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === periodicTableId || imageTTSData[k].assetFile === periodicTableFile));
+        return identities.length === 1 && identities[0] === periodicTableFile && JSON.stringify(record) === JSON.stringify(expected);
+    }
+    function expirePeriodicTableSource() {
+        const context = periodicTableContext;
+        if (!context) return;
+        if (periodicTableSession && periodicTableSession.context === context)
+            clearPeriodicTableSession(periodicTableSession.token, true);
+        periodicTableContext = null;
+        periodicTableOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            periodicTableEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerPeriodicTableSource(root, container, image, diagram) {
+        if (!periodicTableEnabled || typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === periodicTableId || item.file === periodicTableFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[periodicTableFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== periodicTableId ||
+            diagram.file !== periodicTableFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== periodicTableFile ||
+            !validatePeriodicTableDraft(record)) return false;
+        expirePeriodicTableSource();
+        const epoch = periodicTableEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => periodicTableContext === context && epoch === periodicTableEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === periodicTableFile && periodicTableOrigins.get(image) === context &&
+            validatePeriodicTableDraft(record);
+        const inspect = records => {
+            if (periodicTableContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expirePeriodicTableSource();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1448 || image.naturalHeight !== 1086) { expirePeriodicTableSource(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createPeriodicTableEntries(context)) expirePeriodicTableSource();
+        };
+        context.error = () => { if (periodicTableContext === context) expirePeriodicTableSource(); };
+        context.observer = new MutationObserver(inspect);
+        periodicTableContext = context;
+        periodicTableOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return periodicTableContext === context;
+    }
+    function resolvePeriodicTableP1(trigger) {
+        const context = periodicTableContext, entry = trigger && periodicTableEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expirePeriodicTableSource(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === periodicTableId || item.file === periodicTableFile)) : [];
+        if (context !== periodicTableContext || !context.ready || context.epoch !== periodicTableEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== periodicTableId ||
+            context.diagram.file !== periodicTableFile || periodicTableOrigins.get(context.image) !== context ||
+            !validatePeriodicTableDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== periodicTableFile || !context.image.complete ||
+            context.image.naturalWidth !== 1448 || context.image.naturalHeight !== 1086 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !(context.record.panels.includes(entry.panel) || entry.panel === context.record.header) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isPeriodicTableP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        if (entry.panel === entry.context.record.header) return mode === "single" && items.length === 1 && entry.allowed.includes(items[0]);
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issuePeriodicTableP1Handoff(trigger, items, mode) {
+        if (!periodicTableEnabled) return null;
+        const entry = resolvePeriodicTableP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPeriodicTableP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        periodicTableHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumePeriodicTableP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = periodicTableHandoffs.get(token);
+        periodicTableHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolvePeriodicTableP1(trigger) !== handoff.entry ||
+            !isPeriodicTableP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isPeriodicTableItem(record, item) {
+        return validatePeriodicTableDraft(record) && (record.panels.some(panel => panel.items.includes(item)) || record.header.items.includes(item));
+    }
+    function beginPeriodicTableSession(trigger, items, mode) {
+        const entry = resolvePeriodicTableP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isPeriodicTableP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        periodicTableSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getPeriodicTableSession(token) {
+        const session = periodicTableSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolvePeriodicTableP1(session.trigger);
+        if (periodicTableSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isPeriodicTableP1Selection(entry, session.items, session.mode)) {
+            if (periodicTableSession === session) clearPeriodicTableSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearPeriodicTableSession(token, cancelActive = false) {
+        const session = periodicTableSession;
+        if (!session || session.token !== token) return false;
+        periodicTableSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearPeriodicTableSessionForTrigger(trigger) {
+        return Boolean(periodicTableSession && periodicTableSession.trigger === trigger && clearPeriodicTableSession(periodicTableSession.token));
+    }
+    function getPeriodicTableStopContext(trigger) {
+        return periodicTableSession && periodicTableSession.trigger === trigger ? getPeriodicTableSession(periodicTableSession.token) : null;
+    }
+    function capturePeriodicTableStopPress(button) {
+        const session = periodicTableSession;
+        periodicTableStopPress = session && getPeriodicTableSession(session.token) ? {button, session} : null;
+    }
+    function handlePeriodicTableStopClick(button) {
+        const press = periodicTableStopPress; periodicTableStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(periodicTableSession), stopped: false};
+        if (periodicTableSession !== press.session || !getPeriodicTableSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearPeriodicTableSession(press.session.token, true)};
+    }
+    function requestPeriodicTableP1Playback(trigger, items, mode) {
+        const token = issuePeriodicTableP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showPeriodicTableP1Menu(trigger, event) {
+        if (!periodicTableEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolvePeriodicTableP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1448)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1086)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1448) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1086) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", entry.panel.panelId === 0 ? "Periodic Table 頂部標題朗讀選項" : "Periodic Table 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); periodicTableMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (periodicTableMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolvePeriodicTableP1(trigger) !== entry ||
+                !isPeriodicTableP1Selection(entry, items, mode)) return;
+            requestPeriodicTableP1Playback(trigger, items, mode);
+        };
+        if (entry.panel.panelId !== 0) menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createPeriodicTableEntries(context) {
+        if (!context || context !== periodicTableContext || !context.ready || context.entries.size ||
+            !validatePeriodicTableDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "periodic-table-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1448 / 1086", pointerEvents: "none"});
+        controls.className = "periodic-table-controls";
+        controls.hidden = true;
+        const regions = [[15,80,345,220],[790,0,1270,94],[25,547,710,639],[195,912,523,1043],[765,548,900,640]];
+        const panelIndexes = [0,1,2,2,3];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = panelIndexes[p] < 0 ? context.record.header : context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {3:[4]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area periodic-table-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", panel.panelId === 0 ? "Periodic Table 頂部標題朗讀選項" : "Periodic Table 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1448*100)+"%", top: (bounds[1]/1086*100)+"%",
+                width: ((bounds[2]-bounds[0])/1448*100)+"%", height: ((bounds[3]-bounds[1])/1086*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showPeriodicTableP1Menu(button, event));
+            context.entries.add(button);
+            periodicTableEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 5;
+    }
     // Simple Physics: renderer-owned panel and independent header source.
     const simplePhysicsFile = "images/english/simple-physics-basics.png";
     const simplePhysicsId = "simple-physics-basics";
@@ -49285,6 +49585,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         printingPressEpoch++;
         expireSimpleChemistrySource();
         simpleChemistryEpoch++;
+        expirePeriodicTableSource();
+        periodicTableEpoch++;
         expireSimplePhysicsSource();
         simplePhysicsEpoch++;
         expireWeatheringSource();
@@ -50348,6 +50650,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             if (specs.length === 1) registerSimpleChemistrySource(responseRoot, diagramContainer, specs[0].image, matches[0]);
         }
 
+        if (periodicTableEnabled) {
+            const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+                (entry.id === periodicTableId || entry.file === periodicTableFile)) : [];
+            const specs = matches.length === 1 && diagrams.filter(entry => entry === matches[0]).length === 1
+                ? renderedSpecs.filter(entry => entry.spec.diagram === matches[0] && entry.spec.imageData.file === periodicTableFile) : [];
+            if (specs.length === 1) registerPeriodicTableSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
+        }
+
         if (simplePhysicsEnabled) {
             const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
                 (entry.id === simplePhysicsId || entry.file === simplePhysicsFile)) : [];
@@ -50758,6 +51068,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeSimplePhysicsP1Handoff, isSimplePhysicsItem, beginSimplePhysicsSession,
         getSimplePhysicsSession, getSimplePhysicsStopContext, clearSimplePhysicsSessionForTrigger,
         captureSimplePhysicsStopPress, handleSimplePhysicsStopClick,
+        consumePeriodicTableP1Handoff, isPeriodicTableItem, beginPeriodicTableSession,
+        getPeriodicTableSession, getPeriodicTableStopContext, clearPeriodicTableSessionForTrigger,
+        capturePeriodicTableStopPress, handlePeriodicTableStopClick,
         consumeSimpleChemistryP1Handoff, isSimpleChemistryItem, beginSimpleChemistrySession,
         getSimpleChemistrySession, getSimpleChemistryStopContext, clearSimpleChemistrySessionForTrigger,
         captureSimpleChemistryStopPress, handleSimpleChemistryStopClick,
@@ -55282,6 +55595,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPeriodicTableItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimpleChemistryItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -55518,7 +55832,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null, printingPressHandoff = null, simplePhysicsHandoff = null, simpleChemistryHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null, printingPressHandoff = null, simplePhysicsHandoff = null, simpleChemistryHandoff = null, periodicTableHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -55535,6 +55849,9 @@ function speakEnglishImageTTSImageTextSequence(
     const simplePhysicsAuthorization = simplePhysicsHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeSimplePhysicsP1Handoff(simplePhysicsHandoff, trigger, items) : null;
     if (simplePhysicsHandoff !== null && (!simplePhysicsAuthorization || assetFile !== "images/english/simple-physics-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null || printingPressHandoff !== null)) return false;
+    const periodicTableAuthorization = periodicTableHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePeriodicTableP1Handoff(periodicTableHandoff, trigger, items) : null;
+    if (periodicTableHandoff !== null && (!periodicTableAuthorization || assetFile !== "images/english/periodic-table-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null || simplePhysicsHandoff !== null || printingPressHandoff !== null || simpleChemistryHandoff !== null)) return false;
     const simpleChemistryAuthorization = simpleChemistryHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeSimpleChemistryP1Handoff(simpleChemistryHandoff, trigger, items) : null;
     if (simpleChemistryHandoff !== null && (!simpleChemistryAuthorization || assetFile !== "images/english/simple-chemistry-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null || simplePhysicsHandoff !== null || printingPressHandoff !== null)) return false;
@@ -55688,7 +56005,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = simpleChemistryAuthorization ? simpleChemistryAuthorization.record : simplePhysicsAuthorization ? simplePhysicsAuthorization.record : printingPressAuthorization ? printingPressAuthorization.record : steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = periodicTableAuthorization ? periodicTableAuthorization.record : simpleChemistryAuthorization ? simpleChemistryAuthorization.record : simplePhysicsAuthorization ? simplePhysicsAuthorization.record : printingPressAuthorization ? printingPressAuthorization.record : steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -55837,6 +56154,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
     const isSimplePhysicsHandoff = Boolean(simplePhysicsAuthorization);
+    const isPeriodicTableHandoff = Boolean(periodicTableAuthorization);
     const isSimpleChemistryHandoff = Boolean(simpleChemistryAuthorization);
     const isPrintingPressHandoff = Boolean(printingPressAuthorization);
     const isSteamEngineHandoff = Boolean(steamEngineAuthorization);
@@ -56566,7 +56884,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff || isPrintingPressHandoff || isSimplePhysicsHandoff || isSimpleChemistryHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff || isPrintingPressHandoff || isSimplePhysicsHandoff || isSimpleChemistryHandoff || isPeriodicTableHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -56658,6 +56976,7 @@ function speakEnglishImageTTSImageTextSequence(
         !triggerPanel ||
         (triggerPanel !== record.panels.find(panel => panel.panelId === triggerPanel.panelId) &&
             !(isSimplePhysicsHandoff && triggerPanel === record.header) &&
+            !(isPeriodicTableHandoff && triggerPanel === record.header) &&
             !(isSimpleChemistryHandoff && triggerPanel === record.header) &&
             !(isPrintingPressHandoff && triggerPanel === record.header) &&
             !(isSteamEngineHandoff && triggerPanel === record.header) &&
@@ -56713,7 +57032,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff && !isPrintingPressHandoff && !isSimplePhysicsHandoff && !isSimpleChemistryHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff && !isPrintingPressHandoff && !isSimplePhysicsHandoff && !isSimpleChemistryHandoff && !isPeriodicTableHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -56733,6 +57052,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
                 !(isSimplePhysicsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) &&
+                !(isPeriodicTableHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPeriodicTableItem(record, item)) &&
                 !(isSimpleChemistryHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimpleChemistryItem(record, item)) &&
                 !(isPrintingPressHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) &&
                 !(isSteamEngineHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) &&
@@ -57081,6 +57401,12 @@ function speakEnglishImageTTSImageTextSequence(
         cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Simple Physics 來源或朗讀單位無效，未開始朗讀。");
         updateEnglishTTSControls(); return false;
     }
+    const periodicTableToken = isPeriodicTableHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginPeriodicTableSession(trigger, itemList, periodicTableAuthorization.mode) : null;
+    if (isPeriodicTableHandoff && !periodicTableToken) {
+        cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Periodic Table 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls(); return false;
+    }
     const simpleChemistryToken = isSimpleChemistryHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginSimpleChemistrySession(trigger, itemList, simpleChemistryAuthorization.mode) : null;
     if (isSimpleChemistryHandoff && !simpleChemistryToken) {
@@ -57334,7 +57660,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isSteamEngineHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineSession(steamEngineToken))) &&
         (!isPrintingPressHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressSession(printingPressToken))) &&
         (!isSimplePhysicsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimplePhysicsSession(simplePhysicsToken))) &&
-        (!isSimpleChemistryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimpleChemistrySession(simpleChemistryToken)));
+        (!isSimpleChemistryHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimpleChemistrySession(simpleChemistryToken))) &&
+        (!isPeriodicTableHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPeriodicTableSession(periodicTableToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -57379,6 +57706,7 @@ function speakEnglishImageTTSImageTextSequence(
         const item = step && step.item;
         const itemPanel = item && (record.panels.find(panel => panel.items.includes(item)) ||
             (isSimplePhysicsHandoff && record.header.items.includes(item) ? record.header : null) ||
+            (isPeriodicTableHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isSimpleChemistryHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isPrintingPressHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isSteamEngineHandoff && record.header.items.includes(item) ? record.header : null) ||
@@ -57495,6 +57823,11 @@ function speakEnglishImageTTSImageTextSequence(
         if (isSimplePhysicsHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
             cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Simple Physics：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls(); return false;
+        }
+        if (isPeriodicTableHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Periodic Table：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls(); return false;
         }
         if (isSimpleChemistryHandoff && itemIndex === 0 &&
@@ -58035,7 +58368,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isSimpleChemistryHandoff || isSimplePhysicsHandoff || isPrintingPressHandoff || isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isPeriodicTableHandoff || isSimpleChemistryHandoff || isSimplePhysicsHandoff || isPrintingPressHandoff || isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -61679,6 +62012,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimplePhysicsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePeriodicTableStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimpleChemistryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
@@ -61745,6 +62079,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimplePhysicsStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePeriodicTableStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimpleChemistryStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
@@ -61946,6 +62281,10 @@ function initializeEnglishTTS() {
             const simplePhysics = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleSimplePhysicsStopClick(floatingStopButton);
             if (simplePhysics.handled) {
                 if (simplePhysics.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
+            }
+            const periodicTable = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handlePeriodicTableStopClick(floatingStopButton);
+            if (periodicTable.handled) {
+                if (periodicTable.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
             }
             const simpleChemistry = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleSimpleChemistryStopClick(floatingStopButton);
             if (simpleChemistry.handled) {
