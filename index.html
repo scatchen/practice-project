@@ -6203,6 +6203,37 @@ function placeEnglishImageTTSImageTextStopButton(button, wrapper) {
         }
         return true;
     }
+    if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/simple-physics-basics.png") {
+        const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimplePhysicsStopContext(trigger);
+        if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
+            !wrapper.contains(trigger) || !wrapper.contains(session.image) || !wrapper.contains(session.controls) ||
+            trigger._englishImageTTSImageTextActivePanel !== session.panel ||
+            !session.items.includes(trigger._englishImageTTSImageTextActiveItem) ||
+            session.generation !== englishTTSState.imageTextSequenceGeneration) {
+            if (button) { button.hidden = true; button.style.visibility = "hidden"; }
+            return false;
+        }
+        const controls = Array.from(session.controls.querySelectorAll("button"))
+            .filter(node => !node.hidden).map(node => node.getBoundingClientRect());
+        const placed = placeEnglishImageTTSStoryStopButton(button, wrapper, {
+            bounds: {xPct: 0, yPct: 0, widthPct: 100, heightPct: 100},
+            avoidBounds: [{xPct: 0, yPct: 0, widthPct: 100, heightPct: 100}], avoidRects: controls
+        }, {preferBelow: true, scanForClearPosition: true, strictAvoidance: true,
+            fixedStopSize: true, fixedStopWidth: 52, fixedStopHeight: 52,
+            fixedStopAriaLabel: "停止 Simple Physics 英文朗讀", stopControlClass: "is-image-tts-image-text-stop-control"});
+        if (!placed) return false;
+        const rect = button.getBoundingClientRect(), image = session.image.getBoundingClientRect();
+        const overlaps = rect.left < image.right && rect.right > image.left && rect.top < image.bottom && rect.bottom > image.top;
+        const points = [[rect.left+26,rect.top+26],[rect.left+12,rect.top+12],[rect.right-12,rect.top+12],
+            [rect.left+12,rect.bottom-12],[rect.right-12,rect.bottom-12]];
+        if (rect.width !== 52 || rect.height !== 52 || overlaps ||
+            controls.some(other => rect.left < other.right && rect.right > other.left && rect.top < other.bottom && rect.bottom > other.top) ||
+            typeof document.elementFromPoint !== "function" ||
+            !points.every(([x,y]) => { const hit = document.elementFromPoint(x,y); return hit === button || hit && button.contains(hit); })) {
+            button.hidden = true; button.style.visibility = "hidden"; return false;
+        }
+        return true;
+    }
     if (wrapper && wrapper.dataset && wrapper.dataset.imageTtsAssetFile === "images/english/printing-press-johannes-gutenberg-basics.png") {
         const session = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressStopContext(trigger);
         if (!button || !session || session.trigger !== trigger || session.record !== record || session.wrapper !== wrapper ||
@@ -7984,6 +8015,10 @@ function positionEnglishTTSFloatingStopButton() {
                 englishTTSState.imageTextSequenceTrigger === imageTextTrigger) {
                 return;
             }
+            const simplePhysicsSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimplePhysicsStopContext(imageTextTrigger);
+            if (simplePhysicsSessionCheck && simplePhysicsSessionCheck.trigger === imageTextTrigger &&
+                simplePhysicsSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
+                englishTTSState.imageTextSequenceTrigger === imageTextTrigger) return;
             const printingPressSessionCheck = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressStopContext(imageTextTrigger);
             if (printingPressSessionCheck && printingPressSessionCheck.trigger === imageTextTrigger &&
                 printingPressSessionCheck.generation === englishTTSState.imageTextSequenceGeneration &&
@@ -8579,6 +8614,7 @@ function cancelEnglishImageTTSImageTextSequence(cancelCurrentUtterance = false) 
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSolarExplorationSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGravityOrbitsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearGeneticsHereditySessionForTrigger(sequenceTrigger);
+    ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSimplePhysicsSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearPrintingPressSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearSteamEngineSessionForTrigger(sequenceTrigger);
     ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.clearWeatheringSessionForTrigger(sequenceTrigger);
@@ -13771,6 +13807,7 @@ function isEnglishImageTTSItemText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return true;
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return true;
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) return true;
@@ -42019,6 +42056,271 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         context.layer = layer; context.controls = controls;
         return context.entries.size === 5;
     }
+    // Simple Physics: renderer-owned panel and independent header source.
+    const simplePhysicsFile = "images/english/simple-physics-basics.png";
+    const simplePhysicsId = "simple-physics-basics";
+    const simplePhysicsEnabled = true;
+    let simplePhysicsContext = null, simplePhysicsEpoch = 0;
+    const simplePhysicsOrigins = new WeakMap();
+    const simplePhysicsEntries = new WeakMap(), simplePhysicsHandoffs = new WeakMap();
+    let simplePhysicsMenuIdentity = null, simplePhysicsSession = null, simplePhysicsStopPress = null;
+    function validateSimplePhysicsDraft(record) {
+        const expected = {"imageId":"simple-physics-basics","assetFile":"images/english/simple-physics-basics.png","contentType":"image-text","layout":"eight-panels-and-independent-text","transcriptStatus":"verified","coordinateStatus":"estimated","overlayRuntimeStatus":"not-tested","sourceImageDimensions":{"width":1312,"height":1199},"panels":[{"panelId":1,"readingOrder":1,"items":[{"itemId":"u1","readingOrder":1,"sourceText":"Force","ttsText":"Force","menuLabel":"Force","includeInGroup":true},{"itemId":"u2","readingOrder":2,"sourceText":"A force can move or stop an object.","ttsText":"A force can move or stop an object.","menuLabel":"A force can move or stop an object.","includeInGroup":true},{"itemId":"u3","readingOrder":3,"sourceText":"(Push and pull)","ttsText":"(Push and pull)","menuLabel":"(Push and pull)","includeInGroup":true}]},{"panelId":2,"readingOrder":2,"items":[{"itemId":"u4","readingOrder":1,"sourceText":"Motion","ttsText":"Motion","menuLabel":"Motion","includeInGroup":true},{"itemId":"u5","readingOrder":2,"sourceText":"Motion means an object is moving.","ttsText":"Motion means an object is moving.","menuLabel":"Motion means an object is moving.","includeInGroup":true},{"itemId":"u6","readingOrder":3,"sourceText":"(Change of position)","ttsText":"(Change of position)","menuLabel":"(Change of position)","includeInGroup":true}]},{"panelId":3,"readingOrder":3,"items":[{"itemId":"u7","readingOrder":1,"sourceText":"Speed","ttsText":"Speed","menuLabel":"Speed","includeInGroup":true},{"itemId":"u8","readingOrder":2,"sourceText":"Speed tells us how fast something moves.","ttsText":"Speed tells us how fast something moves.","menuLabel":"Speed tells us how fast something moves.","includeInGroup":true},{"itemId":"u9","readingOrder":3,"sourceText":"(distance ÷ time)","ttsText":"distance divided by time","menuLabel":"(distance ÷ time)","includeInGroup":true}]},{"panelId":4,"readingOrder":4,"items":[{"itemId":"u10","readingOrder":1,"sourceText":"Gravity","ttsText":"Gravity","menuLabel":"Gravity","includeInGroup":true},{"itemId":"u11","readingOrder":2,"sourceText":"Gravity pulls objects toward the Earth.","ttsText":"Gravity pulls objects toward the Earth.","menuLabel":"Gravity pulls objects toward the Earth.","includeInGroup":true},{"itemId":"u12","readingOrder":3,"sourceText":"(downward)","ttsText":"(downward)","menuLabel":"(downward)","includeInGroup":true}]},{"panelId":5,"readingOrder":5,"items":[{"itemId":"u13","readingOrder":1,"sourceText":"Light","ttsText":"Light","menuLabel":"Light","includeInGroup":true},{"itemId":"u14","readingOrder":2,"sourceText":"Light helps us see the world around us.","ttsText":"Light helps us see the world around us.","menuLabel":"Light helps us see the world around us.","includeInGroup":true},{"itemId":"u15","readingOrder":3,"sourceText":"(travels in straight lines)","ttsText":"(travels in straight lines)","menuLabel":"(travels in straight lines)","includeInGroup":true}]},{"panelId":6,"readingOrder":6,"items":[{"itemId":"u16","readingOrder":1,"sourceText":"Sound","ttsText":"Sound","menuLabel":"Sound","includeInGroup":true},{"itemId":"u17","readingOrder":2,"sourceText":"Sound is a form of energy.","ttsText":"Sound is a form of energy.","menuLabel":"Sound is a form of energy.","includeInGroup":true},{"itemId":"u18","readingOrder":3,"sourceText":"(moves in waves)","ttsText":"(moves in waves)","menuLabel":"(moves in waves)","includeInGroup":true}]},{"panelId":7,"readingOrder":7,"items":[{"itemId":"u19","readingOrder":1,"sourceText":"Heat","ttsText":"Heat","menuLabel":"Heat","includeInGroup":true},{"itemId":"u20","readingOrder":2,"sourceText":"Heat moves from hot to cold.","ttsText":"Heat moves from hot to cold.","menuLabel":"Heat moves from hot to cold.","includeInGroup":true},{"itemId":"u21","readingOrder":3,"sourceText":"(temperature difference)","ttsText":"(temperature difference)","menuLabel":"(temperature difference)","includeInGroup":true}]},{"panelId":8,"readingOrder":8,"items":[{"itemId":"u22","readingOrder":1,"sourceText":"In Our Daily Life","ttsText":"In Our Daily Life","menuLabel":"In Our Daily Life","includeInGroup":true},{"itemId":"u23","readingOrder":2,"sourceText":"Physics is everywhere — in sports, nature, and our daily life!","ttsText":"Physics is everywhere — in sports, nature, and our daily life!","menuLabel":"Physics is everywhere — in sports, nature, and our daily life!","includeInGroup":true}]}],"header":{"panelId":0,"readingOrder":0,"items":[{"itemId":"u24","readingOrder":1,"sourceText":"Simple Physics","ttsText":"Simple Physics","menuLabel":"Simple Physics","includeInGroup":false},{"itemId":"u25","readingOrder":2,"sourceText":"Physics helps us understand how the world works!","ttsText":"Physics helps us understand how the world works!","menuLabel":"Physics helps us understand how the world works!","includeInGroup":false},{"itemId":"u26","readingOrder":3,"sourceText":"Small ideas can make a big difference!","ttsText":"Small ideas can make a big difference!","menuLabel":"Small ideas can make a big difference!","includeInGroup":false}]}};
+        if (typeof imageTTSData === "undefined" || !imageTTSData || record !== imageTTSData[simplePhysicsFile]) return false;
+        const identities = Object.keys(imageTTSData).filter(k => k === simplePhysicsFile || imageTTSData[k] &&
+            (imageTTSData[k].imageId === simplePhysicsId || imageTTSData[k].assetFile === simplePhysicsFile));
+        return identities.length === 1 && identities[0] === simplePhysicsFile && JSON.stringify(record) === JSON.stringify(expected);
+    }
+    function expireSimplePhysicsSource() {
+        const context = simplePhysicsContext;
+        if (!context) return;
+        if (simplePhysicsSession && simplePhysicsSession.context === context)
+            clearSimplePhysicsSession(simplePhysicsSession.token, true);
+        simplePhysicsContext = null;
+        simplePhysicsOrigins.delete(context.image);
+        if (context.entries) for (const node of context.entries) {
+            if (englishImageTTSOverlayState.activeTrigger === node) closeEnglishImageTTSMenu();
+            simplePhysicsEntries.delete(node);
+        }
+        if (context.layer) context.layer.remove();
+        if (context.controls) context.controls.remove();
+        context.image.removeEventListener("load", context.load);
+        context.image.removeEventListener("error", context.error);
+        context.observer.disconnect();
+    }
+    function registerSimplePhysicsSource(root, container, image, diagram) {
+        if (!simplePhysicsEnabled || typeof MutationObserver !== "function" || !root || !container || !image || !diagram) return false;
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === simplePhysicsId || item.file === simplePhysicsFile)) : [];
+        const wrapper = image.parentElement;
+        const record = typeof imageTTSData !== "undefined" && imageTTSData && imageTTSData[simplePhysicsFile];
+        if (matches.length !== 1 || matches[0] !== diagram || diagram.id !== simplePhysicsId ||
+            diagram.file !== simplePhysicsFile || Object.prototype.hasOwnProperty.call(diagram, "images") ||
+            !root.isConnected || root !== document.getElementById("ai-response") || !container.isConnected ||
+            !root.contains(container) || !image.isConnected || !container.contains(image) || !wrapper ||
+            !wrapper.classList.contains("image-tts-overlay-wrapper") || image.getAttribute("src") !== simplePhysicsFile ||
+            !validateSimplePhysicsDraft(record)) return false;
+        expireSimplePhysicsSource();
+        const epoch = simplePhysicsEpoch;
+        const context = {root, container, image, wrapper, record, diagram, epoch, observer: null, load: null, error: null, ready: false, entries: new Set(), layer: null, controls: null};
+        const valid = () => simplePhysicsContext === context && epoch === simplePhysicsEpoch && root.isConnected &&
+            root === document.getElementById("ai-response") && container.isConnected && root.contains(container) &&
+            image.isConnected && container.contains(image) && wrapper.isConnected && wrapper.contains(image) &&
+            image.getAttribute("src") === simplePhysicsFile && simplePhysicsOrigins.get(image) === context &&
+            validateSimplePhysicsDraft(record);
+        const inspect = records => {
+            if (simplePhysicsContext !== context) return;
+            if (Array.from(records || []).some(m => m.type === "attributes" && m.target === image ||
+                m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === image ||
+                    n && typeof n.contains === "function" && n.contains(image))) || !valid()) expireSimplePhysicsSource();
+        };
+        context.load = () => {
+            inspect(context.observer.takeRecords());
+            if (!valid()) return;
+            if (!image.complete || image.naturalWidth !== 1312 || image.naturalHeight !== 1199) { expireSimplePhysicsSource(); return; }
+            context.ready = true;
+            if (!context.entries.size && !createSimplePhysicsEntries(context)) expireSimplePhysicsSource();
+        };
+        context.error = () => { if (simplePhysicsContext === context) expireSimplePhysicsSource(); };
+        context.observer = new MutationObserver(inspect);
+        simplePhysicsContext = context;
+        simplePhysicsOrigins.set(image, context);
+        context.observer.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src"]});
+        image.addEventListener("load", context.load);
+        image.addEventListener("error", context.error);
+        if (image.complete) context.load();
+        return simplePhysicsContext === context;
+    }
+    function resolveSimplePhysicsP1(trigger) {
+        const context = simplePhysicsContext, entry = trigger && simplePhysicsEntries.get(trigger);
+        if (!context || !entry || entry.context !== context || !context.observer) return null;
+        const mutations = context.observer.takeRecords();
+        if (mutations.some(m => m.type === "attributes" && m.target === context.image ||
+            m.type === "childList" && Array.from(m.removedNodes || []).some(n => n === context.image ||
+                n && typeof n.contains === "function" && n.contains(context.image)))) {
+            expireSimplePhysicsSource(); return null;
+        }
+        const matches = Array.isArray(diagramMap) ? diagramMap.filter(item => item &&
+            (item.id === simplePhysicsId || item.file === simplePhysicsFile)) : [];
+        if (context !== simplePhysicsContext || !context.ready || context.epoch !== simplePhysicsEpoch ||
+            matches.length !== 1 || matches[0] !== context.diagram || context.diagram.id !== simplePhysicsId ||
+            context.diagram.file !== simplePhysicsFile || simplePhysicsOrigins.get(context.image) !== context ||
+            !validateSimplePhysicsDraft(context.record) || !context.root.isConnected ||
+            context.root !== document.getElementById("ai-response") || !context.container.isConnected ||
+            !context.root.contains(context.container) || !context.image.isConnected ||
+            context.image.getAttribute("src") !== simplePhysicsFile || !context.image.complete ||
+            context.image.naturalWidth !== 1312 || context.image.naturalHeight !== 1199 ||
+            !context.wrapper.isConnected || !context.container.contains(context.wrapper) ||
+            !context.wrapper.contains(context.image) || !trigger.isConnected || !context.entries.has(trigger) ||
+            !(context.record.panels.includes(entry.panel) || entry.panel === context.record.header) || !context.layer || !context.wrapper.contains(context.layer) ||
+            !context.controls || !context.wrapper.contains(context.controls) ||
+            !context.layer.contains(trigger) || !entry.bounds || !Array.isArray(entry.allowed)) return null;
+        return entry;
+    }
+    function isSimplePhysicsP1Selection(entry, items, mode) {
+        if (!entry || !Array.isArray(items)) return false;
+        if (entry.panel === entry.context.record.header) return mode === "single" && items.length === 1 && entry.allowed.includes(items[0]);
+        const allowed = entry.panel.items.filter(item => item.includeInGroup);
+        return mode === "single" ? items.length === 1 && entry.allowed.includes(items[0]) :
+            mode === "group" && items.length === allowed.length && allowed.every((item, i) => item === items[i]);
+    }
+    function issueSimplePhysicsP1Handoff(trigger, items, mode) {
+        if (!simplePhysicsEnabled) return null;
+        const entry = resolveSimplePhysicsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isSimplePhysicsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        simplePhysicsHandoffs.set(token, {entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration});
+        return token;
+    }
+    function consumeSimplePhysicsP1Handoff(token, trigger, items) {
+        if (!token || typeof token !== "object") return null;
+        const handoff = simplePhysicsHandoffs.get(token);
+        simplePhysicsHandoffs.delete(token);
+        if (!handoff || handoff.trigger !== trigger || handoff.generation !== englishTTSState.imageTextSequenceGeneration ||
+            !Array.isArray(items) || handoff.items.length !== items.length ||
+            !handoff.items.every((item, i) => item === items[i]) || resolveSimplePhysicsP1(trigger) !== handoff.entry ||
+            !isSimplePhysicsP1Selection(handoff.entry, items, handoff.mode)) return null;
+        return Object.freeze({record: handoff.entry.context.record, panel: handoff.entry.panel, mode: handoff.mode});
+    }
+    function isSimplePhysicsItem(record, item) {
+        return validateSimplePhysicsDraft(record) && (record.panels.some(panel => panel.items.includes(item)) || record.header.items.includes(item));
+    }
+    function beginSimplePhysicsSession(trigger, items, mode) {
+        const entry = resolveSimplePhysicsP1(trigger);
+        if (!entry || appState.subjectMode !== "english" || drawMode !== "select" ||
+            englishTTSState.imageTextSequenceTrigger !== trigger || !Number.isSafeInteger(englishTTSState.imageTextSequenceGeneration) ||
+            !isSimplePhysicsP1Selection(entry, items, mode)) return null;
+        const token = Object.freeze({});
+        simplePhysicsSession = {token, context: entry.context, entry, trigger, items: Object.freeze(items.slice()), mode,
+            generation: englishTTSState.imageTextSequenceGeneration};
+        return token;
+    }
+    function getSimplePhysicsSession(token) {
+        const session = simplePhysicsSession;
+        if (!session || session.token !== token) return null;
+        const entry = resolveSimplePhysicsP1(session.trigger);
+        if (simplePhysicsSession !== session || entry !== session.entry || appState.subjectMode !== "english" ||
+            englishTTSState.imageTextSequenceTrigger !== session.trigger ||
+            englishTTSState.imageTextSequenceGeneration !== session.generation ||
+            !isSimplePhysicsP1Selection(entry, session.items, session.mode)) {
+            if (simplePhysicsSession === session) clearSimplePhysicsSession(token, true);
+            return null;
+        }
+        return Object.freeze({trigger: session.trigger, image: session.context.image, wrapper: session.context.wrapper,
+            record: session.context.record, panel: session.entry.panel, items: session.items,
+            controls: session.context.controls, generation: session.generation});
+    }
+    function clearSimplePhysicsSession(token, cancelActive = false) {
+        const session = simplePhysicsSession;
+        if (!session || session.token !== token) return false;
+        simplePhysicsSession = null;
+        if (cancelActive && englishTTSState.imageTextSequenceTrigger === session.trigger &&
+            englishTTSState.imageTextSequenceGeneration === session.generation) cancelEnglishImageTTSImageTextSequence(true);
+        return true;
+    }
+    function clearSimplePhysicsSessionForTrigger(trigger) {
+        return Boolean(simplePhysicsSession && simplePhysicsSession.trigger === trigger && clearSimplePhysicsSession(simplePhysicsSession.token));
+    }
+    function getSimplePhysicsStopContext(trigger) {
+        return simplePhysicsSession && simplePhysicsSession.trigger === trigger ? getSimplePhysicsSession(simplePhysicsSession.token) : null;
+    }
+    function captureSimplePhysicsStopPress(button) {
+        const session = simplePhysicsSession;
+        simplePhysicsStopPress = session && getSimplePhysicsSession(session.token) ? {button, session} : null;
+    }
+    function handleSimplePhysicsStopClick(button) {
+        const press = simplePhysicsStopPress; simplePhysicsStopPress = null;
+        if (!press || press.button !== button) return {handled: Boolean(simplePhysicsSession), stopped: false};
+        if (simplePhysicsSession !== press.session || !getSimplePhysicsSession(press.session.token)) return {handled: true, stopped: false};
+        return {handled: true, stopped: clearSimplePhysicsSession(press.session.token, true)};
+    }
+    function requestSimplePhysicsP1Playback(trigger, items, mode) {
+        const token = issueSimplePhysicsP1Handoff(trigger, items, mode);
+        return token ? speakEnglishImageTTSImageTextSequence(trigger, items, "", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, token) : false;
+    }
+    function showSimplePhysicsP1Menu(trigger, event) {
+        if (!simplePhysicsEnabled) return false;
+        if (!trigger || trigger.disabled || trigger.hidden || drawMode !== "select" || appState.subjectMode !== "english") return false;
+        const entry = resolveSimplePhysicsP1(trigger), menu = englishImageTTSOverlayState.menu;
+        if (!entry || !menu || typeof document.elementFromPoint !== "function") return false;
+        const r = trigger.getBoundingClientRect(), image = entry.context.image.getBoundingClientRect();
+        const style = window.getComputedStyle(trigger), viewport = window.visualViewport;
+        const left = viewport ? viewport.offsetLeft : 0, top = viewport ? viewport.offsetTop : 0;
+        const right = left + (viewport ? viewport.width : window.innerWidth), bottom = top + (viewport ? viewport.height : window.innerHeight);
+        const b = entry.bounds;
+        if (![r.left,r.top,r.width,r.height,image.left,image.top,image.width,image.height,left,top,right,bottom].every(Number.isFinite) ||
+            r.width < 44 || r.height < 44 || image.width <= 0 || image.height <= 0 ||
+            style.display === "none" || style.visibility !== "visible" || style.pointerEvents === "none" ||
+            r.left < left || r.top < top || r.right > right || r.bottom > bottom ||
+            (b && (Math.abs(r.left - (image.left + image.width*b[0]/1312)) > 1 ||
+            Math.abs(r.top - (image.top + image.height*b[1]/1199)) > 1 ||
+            Math.abs(r.width - image.width*(b[2]-b[0])/1312) > 1 ||
+            Math.abs(r.height - image.height*(b[3]-b[1])/1199) > 1)) ||
+            (!b && r.left < image.right && r.right > image.left && r.top < image.bottom && r.bottom > image.top)) return false;
+        const dx = Math.min(6, r.width/4), dy = Math.min(6, r.height/4);
+        if (![[r.left+r.width/2,r.top+r.height/2],[r.left+dx,r.top+dy],[r.right-dx,r.top+dy],
+            [r.left+dx,r.bottom-dy],[r.right-dx,r.bottom-dy]].every(([x,y]) => document.elementFromPoint(x,y) === trigger)) return false;
+        if (event) event.stopPropagation();
+        closeEnglishImageTTSMenu();
+        englishImageTTSOverlayState.activeTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.setAttribute("aria-label", entry.panel.panelId === 0 ? "Simple Physics 獨立文字：" + entry.allowed[0].menuLabel : "Simple Physics 第 " + entry.panel.panelId + " 格朗讀選項");
+        while (menu.firstChild) menu.removeChild(menu.firstChild);
+        const identity = Object.freeze({}); simplePhysicsMenuIdentity = identity;
+        const run = (items, mode) => {
+            if (simplePhysicsMenuIdentity !== identity || menu.hidden || englishImageTTSOverlayState.activeTrigger !== trigger ||
+                appState.subjectMode !== "english" || drawMode !== "select" || resolveSimplePhysicsP1(trigger) !== entry ||
+                !isSimplePhysicsP1Selection(entry, items, mode)) return;
+            requestSimplePhysicsP1Playback(trigger, items, mode);
+        };
+        if (entry.panel.panelId !== 0) menu.appendChild(createEnglishImageTTSMenuButton("🔊 朗讀本格", "朗讀本格", () => run(entry.panel.items.filter(item => item.includeInGroup), "group")));
+        entry.allowed.forEach(item => {
+            const label = "🔊 " + item.menuLabel;
+            menu.appendChild(createEnglishImageTTSMenuButton(label, label, () => run([item], "single")));
+        });
+        menu.hidden = false; menu.style.visibility = "hidden"; positionEnglishImageTTSMenu();
+        return true;
+    }
+    function createSimplePhysicsEntries(context) {
+        if (!context || context !== simplePhysicsContext || !context.ready || context.entries.size ||
+            !validateSimplePhysicsDraft(context.record)) return false;
+        const layer = document.createElement("div"), controls = document.createElement("div");
+        layer.className = "simple-physics-scaffold";
+        Object.assign(layer.style, {position: "absolute", left: "0", top: "0", width: "100%",
+            height: "auto", aspectRatio: "1312 / 1199", pointerEvents: "none"});
+        controls.className = "simple-physics-controls";
+        controls.hidden = true;
+        const regions = [[298,20,810,105],[294,105,1014,190],[60,505,295,600],[385,505,615,600],
+            [685,505,950,600],[1030,505,1270,600],[55,925,295,1025],[395,925,615,1025],
+            [700,925,950,1025],[1020,925,1280,1025],[1058,1052,1215,1137]];
+        const panelIndexes = [-1,-1,0,1,2,3,4,5,6,7,-1];
+        for (let p = 0; p < regions.length; p++) {
+            const panel = panelIndexes[p] < 0 ? context.record.header : context.record.panels[panelIndexes[p]], bounds = Object.freeze(regions[p].slice());
+            const choices = {0:[0],1:[1],10:[2]};
+            const itemIndexes = choices[p] || panel.items.map((_, i) => i);
+            const allowed = Object.freeze(itemIndexes.map(index => panel.items[index]));
+            const button = document.createElement("button");
+            button.type = "button"; button.disabled = false;
+            button.className = "image-tts-image-text-hit-area simple-physics-entry";
+            button._englishImageTTSImageTextRecord = context.record;
+            button._englishImageTTSImageTextPanel = panel;
+            button._englishImageTTSImageTextItem = panel.items[0];
+            button.setAttribute("aria-label", panel.panelId === 0 ? "Simple Physics 獨立文字：" + allowed[0].menuLabel : "Simple Physics 第 " + panel.panelId + " 格朗讀選項");
+            Object.assign(button.style, {position: "absolute", left: (bounds[0]/1312*100)+"%", top: (bounds[1]/1199*100)+"%",
+                width: ((bounds[2]-bounds[0])/1312*100)+"%", height: ((bounds[3]-bounds[1])/1199*100)+"%",
+                pointerEvents: button.disabled ? "none" : "auto"});
+            layer.appendChild(button);
+            button.addEventListener("click", event => showSimplePhysicsP1Menu(button, event));
+            context.entries.add(button);
+            simplePhysicsEntries.set(button, {context, panel, bounds, allowed});
+        }
+        context.wrapper.appendChild(layer); context.wrapper.appendChild(controls);
+        context.layer = layer; context.controls = controls;
+        return context.entries.size === 11;
+    }
     // Respiratory System: renderer-owned mixed-entry source.
     const respiratoryFile = "images/english/respiratory-system-basics.png";
     const respiratoryId = "respiratory-system-basics";
@@ -48680,6 +48982,8 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         steamEngineEpoch++;
         expirePrintingPressSource();
         printingPressEpoch++;
+        expireSimplePhysicsSource();
+        simplePhysicsEpoch++;
         expireWeatheringSource();
         weatheringEpoch++;
         expireVolcanicLandformsSource();
@@ -49733,6 +50037,14 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
             if (specs.length === 1) registerPrintingPressSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
         }
 
+        if (simplePhysicsEnabled) {
+            const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
+                (entry.id === simplePhysicsId || entry.file === simplePhysicsFile)) : [];
+            const specs = matches.length === 1 && diagrams.filter(entry => entry === matches[0]).length === 1
+                ? renderedSpecs.filter(entry => entry.spec.diagram === matches[0] && entry.spec.imageData.file === simplePhysicsFile) : [];
+            if (specs.length === 1) registerSimplePhysicsSource(responseRoot, diagramContainer, specs[0].image, matches[0]);
+        }
+
         if (weatheringEnabled) {
             const matches = Array.isArray(diagramMap) ? diagramMap.filter(entry => entry &&
                 (entry.id === weatheringId || entry.file === weatheringFile)) : [];
@@ -50132,6 +50444,9 @@ const ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN = (() => {
         consumeGeneticsHeredityP1Handoff, isGeneticsHeredityItem, beginGeneticsHereditySession,
         getGeneticsHereditySession, getGeneticsHeredityStopContext, clearGeneticsHereditySessionForTrigger,
         captureGeneticsHeredityStopPress, handleGeneticsHeredityStopClick,
+        consumeSimplePhysicsP1Handoff, isSimplePhysicsItem, beginSimplePhysicsSession,
+        getSimplePhysicsSession, getSimplePhysicsStopContext, clearSimplePhysicsSessionForTrigger,
+        captureSimplePhysicsStopPress, handleSimplePhysicsStopClick,
         consumePrintingPressP1Handoff, isPrintingPressItem, beginPrintingPressSession,
         getPrintingPressSession, getPrintingPressStopContext, clearPrintingPressSessionForTrigger,
         capturePrintingPressStopPress, handlePrintingPressStopClick,
@@ -54652,6 +54967,7 @@ function getEnglishImageTTSImageTextSpeechText(record, item) {
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
+    if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
     if (ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) return getEnglishTTSUnitText(item.ttsText);
@@ -54887,7 +55203,7 @@ function getEnglishSimpleMachinesImageTextSpeechSegments(record, item) {
 }
 
 function speakEnglishImageTTSImageTextSequence(
-    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null, printingPressHandoff = null
+    trigger, items, completionMessage, selectedSpeechUnitText = null, fossilsHandoff = null, volcanicV3Handoff = null, newtonHandoff = null, lightSoundWavesHandoff = null, reflectionRefractionHandoff = null, electricityMagnetismHandoff = null, voltageCurrentResistanceHandoff = null, chemicalReactionsHandoff = null, pressureBuoyancyHandoff = null, temperatureHeatHandoff = null, heatTransferHandoff = null, agricultureFoodHandoff = null, biotechnologyHandoff = null, artificialIntelligenceHandoff = null, roboticsHandoff = null, experimentsObservationHandoff = null, variablesHandoff = null, scientificDiscoveriesHandoff = null, discoveriesInnovationHandoff = null, famousScientistsHandoff = null, recyclingImageHandoff = null, pollutionWasteHandoff = null, waterPollutionConservationHandoff = null, rocksMineralsHandoff = null, rocksOverviewHandoff = null, solarExplorationHandoff = null, gravityOrbitsHandoff = null, geneticsHeredityHandoff = null, geneticsTwoHandoff = null, cellsMicroHandoff = null, cellsOrgHandoff = null, bacVirHandoff = null, bodySystemsHandoff = null, digestiveHandoff = null, respiratoryHandoff = null, volcanicLandformsHandoff = null, weatheringHandoff = null, steamEngineHandoff = null, printingPressHandoff = null, simplePhysicsHandoff = null
 ) {
     if (!trigger || typeof trigger !== "object" || typeof trigger.closest !== "function") {
         setEnglishTTSStatus("原圖文字資料不完整，未開始朗讀。");
@@ -54901,6 +55217,9 @@ function speakEnglishImageTTSImageTextSequence(
         return false;
     }
     const assetFile = wrapper.dataset.imageTtsAssetFile;
+    const simplePhysicsAuthorization = simplePhysicsHandoff !== null
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeSimplePhysicsP1Handoff(simplePhysicsHandoff, trigger, items) : null;
+    if (simplePhysicsHandoff !== null && (!simplePhysicsAuthorization || assetFile !== "images/english/simple-physics-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null || printingPressHandoff !== null)) return false;
     const printingPressAuthorization = printingPressHandoff !== null
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumePrintingPressP1Handoff(printingPressHandoff, trigger, items) : null;
     if (printingPressHandoff !== null && (!printingPressAuthorization || assetFile !== "images/english/printing-press-johannes-gutenberg-basics.png" || selectedSpeechUnitText !== null || fossilsHandoff !== null || volcanicV3Handoff !== null || newtonHandoff !== null || lightSoundWavesHandoff !== null || reflectionRefractionHandoff !== null || electricityMagnetismHandoff !== null || voltageCurrentResistanceHandoff !== null || chemicalReactionsHandoff !== null || pressureBuoyancyHandoff !== null || temperatureHeatHandoff !== null || heatTransferHandoff !== null || agricultureFoodHandoff !== null || biotechnologyHandoff !== null || artificialIntelligenceHandoff !== null || roboticsHandoff !== null || experimentsObservationHandoff !== null || variablesHandoff !== null || scientificDiscoveriesHandoff !== null || discoveriesInnovationHandoff !== null || famousScientistsHandoff !== null || recyclingImageHandoff !== null || pollutionWasteHandoff !== null || waterPollutionConservationHandoff !== null || rocksMineralsHandoff !== null || rocksOverviewHandoff !== null || solarExplorationHandoff !== null || gravityOrbitsHandoff !== null || geneticsHeredityHandoff !== null || geneticsTwoHandoff !== null || cellsMicroHandoff !== null || cellsOrgHandoff !== null || bacVirHandoff !== null || bodySystemsHandoff !== null || digestiveHandoff !== null || respiratoryHandoff !== null || volcanicLandformsHandoff !== null || weatheringHandoff !== null || steamEngineHandoff !== null)) return false;
@@ -55051,7 +55370,7 @@ function speakEnglishImageTTSImageTextSequence(
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.consumeFossilsPlaybackHandoff(fossilsHandoff, trigger, items) : null;
     if (fossilsHandoff !== null && (!fossilsAuthorization ||
         assetFile !== "images/english/fossils-and-dinosaurs-basics.png" || selectedSpeechUnitText !== null)) return false;
-    const record = printingPressAuthorization ? printingPressAuthorization.record : steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
+    const record = simplePhysicsAuthorization ? simplePhysicsAuthorization.record : printingPressAuthorization ? printingPressAuthorization.record : steamEngineAuthorization ? steamEngineAuthorization.record : weatheringAuthorization ? weatheringAuthorization.record : volcanicLandformsAuthorization ? volcanicLandformsAuthorization.record : respiratoryAuthorization ? respiratoryAuthorization.record : digestiveAuthorization ? digestiveAuthorization.record : bodySystemsAuthorization ? bodySystemsAuthorization.record : bacVirAuthorization ? bacVirAuthorization.record : cellsOrgAuthorization ? cellsOrgAuthorization.record : cellsMicroAuthorization ? cellsMicroAuthorization.record : geneticsTwoAuthorization ? geneticsTwoAuthorization.record : geneticsHeredityAuthorization ? geneticsHeredityAuthorization.record : gravityOrbitsAuthorization ? gravityOrbitsAuthorization.record : solarExplorationAuthorization ? solarExplorationAuthorization.record : rocksOverviewAuthorization ? rocksOverviewAuthorization.record : rocksMineralsAuthorization ? rocksMineralsAuthorization.record : waterPollutionConservationAuthorization ? waterPollutionConservationAuthorization.record : pollutionWasteAuthorization ? pollutionWasteAuthorization.record : recyclingImageAuthorization ? recyclingImageAuthorization.record : famousScientistsAuthorization ? famousScientistsAuthorization.record : discoveriesInnovationAuthorization ? discoveriesInnovationAuthorization.record : scientificDiscoveriesAuthorization ? scientificDiscoveriesAuthorization.record : variablesAuthorization ? variablesAuthorization.record : experimentsObservationAuthorization ? experimentsObservationAuthorization.record : roboticsAuthorization ? roboticsAuthorization.record : artificialIntelligenceAuthorization ? artificialIntelligenceAuthorization.record : biotechnologyAuthorization ? biotechnologyAuthorization.record : agricultureFoodAuthorization ? agricultureFoodAuthorization.record : heatTransferAuthorization ? heatTransferAuthorization.record : temperatureHeatAuthorization ? temperatureHeatAuthorization.record : pressureBuoyancyAuthorization ? pressureBuoyancyAuthorization.record : chemicalReactionsAuthorization ? chemicalReactionsAuthorization.record : voltageCurrentResistanceAuthorization ? voltageCurrentResistanceAuthorization.record : electricityMagnetismAuthorization ? electricityMagnetismAuthorization.record : reflectionRefractionAuthorization ? reflectionRefractionAuthorization.record : lightSoundWavesAuthorization ? lightSoundWavesAuthorization.record : newtonAuthorization ? newtonAuthorization.record : volcanicAuthorization ? volcanicAuthorization.record : fossilsAuthorization ? fossilsAuthorization.record : getEnglishImageTTSRecord(assetFile, trigger);
     if (!record || typeof record !== "object" || Array.isArray(record) ||
         typeof record.imageId !== "string" || typeof record.assetFile !== "string" ||
         !Array.isArray(record.panels)) {
@@ -55199,6 +55518,7 @@ function speakEnglishImageTTSImageTextSequence(
     const isSolarExplorationHandoff = Boolean(solarExplorationAuthorization);
     const isGravityOrbitsHandoff = Boolean(gravityOrbitsAuthorization);
     const isGeneticsHeredityHandoff = Boolean(geneticsHeredityAuthorization);
+    const isSimplePhysicsHandoff = Boolean(simplePhysicsAuthorization);
     const isPrintingPressHandoff = Boolean(printingPressAuthorization);
     const isSteamEngineHandoff = Boolean(steamEngineAuthorization);
     const isWeatheringHandoff = Boolean(weatheringAuthorization);
@@ -55927,7 +56247,7 @@ function speakEnglishImageTTSImageTextSequence(
                             : getEnglishSimpleMachinesImageTextSpeechSegments(record, item))))))
                 : null
         })));
-    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff || isPrintingPressHandoff) playbackSteps.forEach(step => {
+    if (isForcesV4 || isDeserts || isOases || isValleys || isBasins || isRiverLandforms || isMeanders || isFloodplains || isAlluvialFans || isRiverDeltas || isSeaCliffs || isFjords || isGlaciers || isGlacialValleys || isMoraines || isIslandsArchipelagos || isCaves || isMicroscope || isTelescope || isRadio || isAutomobile || isHumanBodyBubble || isFossilsHandoff || isVolcanicV3Handoff || isNewtonHandoff || isLightSoundWavesHandoff || isReflectionRefractionHandoff || isElectricityMagnetismHandoff || isVoltageCurrentResistanceHandoff || isChemicalReactionsHandoff || isPressureBuoyancyHandoff || isTemperatureHeatHandoff || isHeatTransferHandoff || isAgricultureFoodHandoff || isBiotechnologyHandoff || isArtificialIntelligenceHandoff || isRoboticsHandoff || isExperimentsObservationHandoff || isVariablesHandoff || isScientificDiscoveriesHandoff || isDiscoveriesInnovationHandoff || isFamousScientistsHandoff || isRecyclingImageHandoff || isPollutionWasteHandoff || isWaterPollutionConservationHandoff || isRocksMineralsHandoff || isRocksOverviewHandoff || isSolarExplorationHandoff || isGravityOrbitsHandoff || isGeneticsHeredityHandoff || isGeneticsTwoHandoff || isCellsMicroHandoff || isCellsOrgHandoff || isBacVirHandoff || isBodySystemsHandoff || isDigestiveHandoff || isRespiratoryHandoff || isVolcanicLandformsHandoff || isWeatheringHandoff || isSteamEngineHandoff || isPrintingPressHandoff || isSimplePhysicsHandoff) playbackSteps.forEach(step => {
         step.speechSegments = splitEnglishImageTTSText(step.text);
     });
     if (isMatterStatesOfMatterImageText) playbackSteps.forEach(step => {
@@ -56018,6 +56338,7 @@ function speakEnglishImageTTSImageTextSequence(
         trigger._englishImageTTSImageTextRecord.imageId !== record.imageId ||
         !triggerPanel ||
         (triggerPanel !== record.panels.find(panel => panel.panelId === triggerPanel.panelId) &&
+            !(isSimplePhysicsHandoff && triggerPanel === record.header) &&
             !(isPrintingPressHandoff && triggerPanel === record.header) &&
             !(isSteamEngineHandoff && triggerPanel === record.header) &&
             !(isWeatheringHandoff && triggerPanel === record.header) &&
@@ -56072,7 +56393,7 @@ function speakEnglishImageTTSImageTextSequence(
             !isLayersOfTheEarthSingleItemSequence &&
             !isLayersOfTheEarthPairSequence && !isLightBulbSingleItemSequence &&
             !isBatterySingleItemSequence && !isTelegraphSingleItemSequence &&
-            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff && !isPrintingPressHandoff) ||
+            !forcesUnit && !forcesPanelSequence && !desertsUnit && !oasesUnit && !valleysUnit && !basinsUnit && !riverLandformsUnit && !meandersUnit && !floodplainsUnit && !alluvialFansUnit && !riverDeltasUnit && !seaCliffsUnit && !fjordsUnit && !glaciersUnit && !glacialValleysUnit && !morainesUnit && !islandsArchipelagosUnit && !cavesUnit && !microscopeUnit && !telescopeUnit && !radioUnit && !automobileUnit && !humanBodyBubbleUnit && !isFossilsHandoff && !isVolcanicV3Handoff && !isNewtonHandoff && !isLightSoundWavesHandoff && !isReflectionRefractionHandoff && !isElectricityMagnetismHandoff && !isVoltageCurrentResistanceHandoff && !isChemicalReactionsHandoff && !isPressureBuoyancyHandoff && !isTemperatureHeatHandoff && !isHeatTransferHandoff && !isAgricultureFoodHandoff && !isBiotechnologyHandoff && !isArtificialIntelligenceHandoff && !isRoboticsHandoff && !isExperimentsObservationHandoff && !isVariablesHandoff && !isScientificDiscoveriesHandoff && !isDiscoveriesInnovationHandoff && !isFamousScientistsHandoff && !isRecyclingImageHandoff && !isPollutionWasteHandoff && !isWaterPollutionConservationHandoff && !isRocksMineralsHandoff && !isRocksOverviewHandoff && !isSolarExplorationHandoff && !isGravityOrbitsHandoff && !isGeneticsHeredityHandoff && !isGeneticsTwoHandoff && !isCellsMicroHandoff && !isCellsOrgHandoff && !isBacVirHandoff && !isBodySystemsHandoff && !isDigestiveHandoff && !isRespiratoryHandoff && !isVolcanicLandformsHandoff && !isWeatheringHandoff && !isSteamEngineHandoff && !isPrintingPressHandoff && !isSimplePhysicsHandoff) ||
         itemList.some(item => !item ||
             (item.sourceText !== item.ttsText &&
                 !(isHeatTransferHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isHeatTransferItem(record, item)) &&
@@ -56091,6 +56412,7 @@ function speakEnglishImageTTSImageTextSequence(
                 !(isSolarExplorationHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSolarExplorationItem(record, item)) &&
                 !(isGravityOrbitsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGravityOrbitsItem(record, item)) &&
                 !(isGeneticsHeredityHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isGeneticsHeredityItem(record, item)) &&
+                !(isSimplePhysicsHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSimplePhysicsItem(record, item)) &&
                 !(isPrintingPressHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isPrintingPressItem(record, item)) &&
                 !(isSteamEngineHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isSteamEngineItem(record, item)) &&
                 !(isWeatheringHandoff && ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.isWeatheringItem(record, item)) &&
@@ -56432,6 +56754,12 @@ function speakEnglishImageTTSImageTextSequence(
         updateEnglishTTSControls();
         return false;
     }
+    const simplePhysicsToken = isSimplePhysicsHandoff
+        ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginSimplePhysicsSession(trigger, itemList, simplePhysicsAuthorization.mode) : null;
+    if (isSimplePhysicsHandoff && !simplePhysicsToken) {
+        cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Simple Physics 來源或朗讀單位無效，未開始朗讀。");
+        updateEnglishTTSControls(); return false;
+    }
     const printingPressToken = isPrintingPressHandoff
         ? ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.beginPrintingPressSession(trigger, itemList, printingPressAuthorization.mode) : null;
     if (isPrintingPressHandoff && !printingPressToken) {
@@ -56677,7 +57005,8 @@ function speakEnglishImageTTSImageTextSequence(
         (!isVolcanicLandformsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getVolcanicLandformsSession(volcanicLandformsToken))) &&
         (!isWeatheringHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getWeatheringSession(weatheringToken))) &&
         (!isSteamEngineHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSteamEngineSession(steamEngineToken))) &&
-        (!isPrintingPressHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressSession(printingPressToken)));
+        (!isPrintingPressHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getPrintingPressSession(printingPressToken))) &&
+        (!isSimplePhysicsHandoff || Boolean(ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.getSimplePhysicsSession(simplePhysicsToken)));
     const requireForcesSession = () => {
         if (forcesSessionReady()) return true;
         if (englishTTSState.imageTextSequenceGeneration === generation &&
@@ -56721,6 +57050,7 @@ function speakEnglishImageTTSImageTextSequence(
         const step = playbackSteps[itemIndex];
         const item = step && step.item;
         const itemPanel = item && (record.panels.find(panel => panel.items.includes(item)) ||
+            (isSimplePhysicsHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isPrintingPressHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isSteamEngineHandoff && record.header.items.includes(item) ? record.header : null) ||
             (isWeatheringHandoff && record.header.items.includes(item) ? record.header : null) ||
@@ -56832,6 +57162,11 @@ function speakEnglishImageTTSImageTextSequence(
             setEnglishTTSStatus("Genetics & Heredity：找不到安全的 Stop 位置，未開始朗讀。");
             updateEnglishTTSControls();
             return false;
+        }
+        if (isSimplePhysicsHandoff && itemIndex === 0 &&
+            !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
+            cancelEnglishImageTTSImageTextSequence(true); setEnglishTTSStatus("Simple Physics：找不到安全的 Stop 位置，未開始朗讀。");
+            updateEnglishTTSControls(); return false;
         }
         if (isPrintingPressHandoff && itemIndex === 0 &&
             !placeEnglishImageTTSImageTextStopButton(getEnglishTTSFloatingStopButton(), wrapper)) {
@@ -57366,7 +57701,7 @@ function speakEnglishImageTTSImageTextSequence(
                     finishSequence();
                     return;
                 }
-                const delay = (isPrintingPressHandoff || isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
+                const delay = (isSimplePhysicsHandoff || isPrintingPressHandoff || isSteamEngineHandoff || isWeatheringHandoff || isVolcanicLandformsHandoff || isRespiratoryHandoff || isDigestiveHandoff || isBodySystemsHandoff || isBacVirHandoff || isCellsOrgHandoff || isCellsMicroHandoff || isGeneticsTwoHandoff || isGeneticsHeredityHandoff || isGravityOrbitsHandoff || isSolarExplorationHandoff || isRocksOverviewHandoff || isRocksMineralsHandoff || isWaterPollutionConservationHandoff || isPollutionWasteHandoff || isRecyclingImageHandoff || isFamousScientistsHandoff || isDiscoveriesInnovationHandoff || isScientificDiscoveriesHandoff || isVariablesHandoff || isExperimentsObservationHandoff || isRoboticsHandoff || isArtificialIntelligenceHandoff || isBiotechnologyHandoff || isAgricultureFoodHandoff || isHeatTransferHandoff || isTemperatureHeatHandoff || isPressureBuoyancyHandoff || isChemicalReactionsHandoff || isVoltageCurrentResistanceHandoff || isElectricityMagnetismHandoff || isReflectionRefractionHandoff || isLightSoundWavesHandoff || isNewtonHandoff) ? 500 : isMatterStatesOfMatterImageText
                     ? (previousItem.type === "label" ? 300 : 500)
                     : (isWindEnergyImageText || isExcretorySystemImageText ||
                     isSkeletalSystemImageText || isImmuneSystemImageText || isHumanBrainImageText ||
@@ -61009,6 +61344,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimplePhysicsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWeatheringStopPress(floatingStopButton);
@@ -61073,6 +61409,7 @@ function initializeEnglishTTS() {
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSolarExplorationStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGravityOrbitsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureGeneticsHeredityStopPress(floatingStopButton);
+            ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSimplePhysicsStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.capturePrintingPressStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureSteamEngineStopPress(floatingStopButton);
             ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.captureWeatheringStopPress(floatingStopButton);
@@ -61269,6 +61606,10 @@ function initializeEnglishTTS() {
             if (geneticsHeredity.handled) {
                 if (geneticsHeredity.stopped) setEnglishTTSStatus("已停止朗讀。");
                 return;
+            }
+            const simplePhysics = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handleSimplePhysicsStopClick(floatingStopButton);
+            if (simplePhysics.handled) {
+                if (simplePhysics.stopped) setEnglishTTSStatus("已停止朗讀。"); return;
             }
             const printingPress = ENGLISH_TELEPHONE_V2_FORMAL_SEARCH_ORIGIN.handlePrintingPressStopClick(floatingStopButton);
             if (printingPress.handled) {

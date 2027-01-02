@@ -1,4 +1,25 @@
 const imageTTSData = {
+    // Simple Physics: eight-panel data and independent text.
+    "images/english/simple-physics-basics.png": (() => {
+        const panels = [
+            [["Force"],["A force can move or stop an object."],["(Push and pull)"]],
+            [["Motion"],["Motion means an object is moving."],["(Change of position)"]],
+            [["Speed"],["Speed tells us how fast something moves."],["(distance ÷ time)","distance divided by time"]],
+            [["Gravity"],["Gravity pulls objects toward the Earth."],["(downward)"]],
+            [["Light"],["Light helps us see the world around us."],["(travels in straight lines)"]],
+            [["Sound"],["Sound is a form of energy."],["(moves in waves)"]],
+            [["Heat"],["Heat moves from hot to cold."],["(temperature difference)"]],
+            [["In Our Daily Life"],["Physics is everywhere — in sports, nature, and our daily life!"]]
+        ];
+        let id = 1;
+        const panelData = panels.map((items, i) => ({panelId:i+1,readingOrder:i+1,items:items.map(([text, spoken], j) =>
+            ({itemId:"u"+id++,readingOrder:j+1,sourceText:text,ttsText:spoken || text,menuLabel:text,includeInGroup:true}))}));
+        const header = {panelId:0,readingOrder:0,items:["Simple Physics","Physics helps us understand how the world works!","Small ideas can make a big difference!"].map((text, i) =>
+            ({itemId:"u"+id++,readingOrder:i+1,sourceText:text,ttsText:text,menuLabel:text,includeInGroup:false}))};
+        return {imageId:"simple-physics-basics",assetFile:"images/english/simple-physics-basics.png",contentType:"image-text",
+            layout:"eight-panels-and-independent-text",transcriptStatus:"verified",coordinateStatus:"estimated",overlayRuntimeStatus:"not-tested",
+            sourceImageDimensions:{width:1312,height:1199},panels:panelData,header};
+    })(),
     // Printing Press: four-panel data and independent title.
     "images/english/printing-press-johannes-gutenberg-basics.png": (() => {
         const panels = [
